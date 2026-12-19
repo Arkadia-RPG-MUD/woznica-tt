@@ -1,0 +1,20 @@
+#NOP Prywatna konfiguracja Woznicy. Zachowaj run.tin przy aktualizacjach.;
+#MESSAGE {VARIABLE} {OFF}
+
+#NOP --- Logowanie ---;
+#VARIABLE {arkadia_name} {TWOJA_POSTAC}
+#VARIABLE {arkadia_password} {TWOJE_HASLO}
+#NOP 0 = wpisz haslo recznie, 1 = automatycznie wyslij haslo.;
+#VARIABLE {arkadia_auto_password} {0}
+
+#NOP --- Wlasne ustawienia (opcjonalne, mozna dopisac kolejne) ---;
+#NOP #VARIABLE {arkadia_show_map} {1};
+#NOP #VARIABLE {arkadia_map_rows} {12};
+#NOP #VARIABLE {nav_foot_delay} {0.25};
+#NOP #VARIABLE {nav_stop_delay} {0.80};
+#NOP #VARIABLE {nav_junction_delay} {0.30};
+#NOP #VARIABLE {nav_timeout_seconds} {10};
+#NOP #VARIABLE {nav_track_unhashed} {1};
+#NOP #VARIABLE {arkadia_packet_patch} {0.5};
+#NOP Pozostaw ponizsze polecenie na koncu pliku.;
+#READ {woznica-gmcp.tin}

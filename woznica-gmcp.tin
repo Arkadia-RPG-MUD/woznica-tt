@@ -1,0 +1,346 @@
+#NOP Woznica 0.3.2 - logowanie, GMCP, mapa Arkadii (TinTin++).;
+#NOP Uruchamiaj przez run.tin. Dane logowania sa tylko w run.tin.;
+#MESSAGE {VARIABLE} {OFF}
+
+#NOP --- Domyslne ustawienia programu (nie nadpisuja run.tin) ---;
+#IF {&{arkadia_packet_patch} == 0} {#VARIABLE {arkadia_packet_patch} {0.5}}
+#IF {&{arkadia_charset} == 0} {#VARIABLE {arkadia_charset} {UTF-8}}
+#CONFIG {PACKET PATCH} {$arkadia_packet_patch}
+#CONFIG {CHARSET} {$arkadia_charset}
+#IF {&{arkadia_host} == 0} {#VARIABLE {arkadia_host} {arkadia.rpg.pl}}
+#IF {&{arkadia_port} == 0} {#VARIABLE {arkadia_port} {20023}}
+#IF {&{arkadia_map_rows} == 0} {#VARIABLE {arkadia_map_rows} {12}}
+#IF {&{arkadia_show_map} == 0} {#VARIABLE {arkadia_show_map} {1}}
+#VARIABLE {arkadia_map_file} {arkadia.map}
+#VARIABLE {arkadia_index_file} {arkadia-gmcp-index.tin}
+
+#VARIABLE {login_pending} {0}
+#VARIABLE {generic_gmcp_seen} {0}
+#VARIABLE {map_ready} {0}
+#VARIABLE {room_id} {0}
+#VARIABLE {room_internal} {-}
+#VARIABLE {room_hash} {brak}
+#VARIABLE {room_state} {start}
+#VARIABLE {room_raw} {brak danych}
+
+#READ {chodzik.tin}
+
+#NOP --- Mapa ---;
+#ALIAS {arkadia_load_map}
+{
+    #VARIABLE {map_ready} {0};
+    #VARIABLE {arkadia_index_loaded} {0};
+    #VARIABLE {info[MAP][ROOMS]} {0};
+    #VARIABLE {info[map][ROOMS]} {0};
+    #MAP READ {$arkadia_map_file};
+    #MAP INFO SAVE;
+    #NOP Starsze wersje 2.02.x zapisuja info[map], nowe info[MAP].;
+    #VARIABLE {map_loaded_rooms} {$info[MAP][ROOMS]};
+    #VARIABLE {map_loaded_exits} {$info[MAP][EXITS]};
+    #IF {$map_loaded_rooms == 0}
+    {
+        #VARIABLE {map_loaded_rooms} {$info[map][ROOMS]};
+        #VARIABLE {map_loaded_exits} {$info[map][EXITS]}
+    };
+    #READ {$arkadia_index_file};
+    #NOP 2.02.03 nie ma MAP INFO SAVE - sprawdz charakterystyczne ID z indeksu.;
+    #IF {$arkadia_index_loaded == 1 && $map_loaded_rooms == 0}
+    {
+        #VARIABLE {probe_vnum} {0};
+        #VARIABLE {probe_internal} {-};
+        #MAP GOTO {$arkadia_index_probe_vnum};
+        #MAP GET ROOMVNUM probe_vnum;
+        #MAP GET ROOMID probe_internal;
+        #IF {$probe_vnum == $arkadia_index_probe_vnum && "$probe_internal" == "$arkadia_index_probe_internal"}
+        {
+            #MAP LEAVE;
+            #VARIABLE {map_loaded_rooms} {$arkadia_index_rooms};
+            #VARIABLE {map_loaded_exits} {$arkadia_index_exits};
+            #SHOWME {[Mapa] Starszy klient: zgodnosc ID testowego potwierdzona. Porownaj liczby Total rooms/exits powyzej.}
+        }
+    };
+    #IF {$arkadia_index_loaded == 1 && $map_loaded_rooms == $arkadia_index_rooms && $map_loaded_exits == $arkadia_index_exits}
+    {
+        #VARIABLE {map_ready} {1};
+        #MAP FLAG STATIC ON;
+        #MAP FLAG NOFOLLOW ON;
+        #IF {$arkadia_show_map == 1}
+        {
+            #SPLIT {$arkadia_map_rows} {1};
+            #MAP FLAG VTMAP ON
+        };
+        #SHOWME {<118>[Mapa] Wczytano $map_loaded_rooms lokacji i $map_loaded_exits polaczen.<088>}
+    }
+    {
+        #SHOWME {<138>[Mapa] Blad plikow mapy lub indeksu. Sprawdz katalog i ponownie uruchom klienta.<088>}
+    }
+}
+
+#ALIAS {arkadia_unlocate}
+{
+    #IF {$map_ready == 1 && $room_id > 0}
+    {
+        #MAP LEAVE
+    };
+    #VARIABLE {room_id} {0};
+    #VARIABLE {room_internal} {-}
+}
+
+#ALIAS {/mapa}
+{
+    #IF {"%0" == "on"}
+    {
+        #VARIABLE {arkadia_show_map} {1};
+        #IF {$map_ready == 1}
+        {
+            #SPLIT {$arkadia_map_rows} {1};
+            #MAP FLAG VTMAP ON;
+            #SHOWME {[Mapa] Panel wlaczony.}
+        }
+    };
+    #ELSEIF {"%0" == "off"}
+    {
+        #VARIABLE {arkadia_show_map} {0};
+        #IF {$map_ready == 1} {#MAP FLAG VTMAP OFF};
+        #UNSPLIT;
+        #SHOWME {[Mapa] Panel wylaczony.}
+    };
+    #ELSE
+    {
+        #IF {$map_ready == 1 && $room_id > 0}
+        {
+            #MAP MAP 10 70
+        }
+        {
+            #SHOWME {[Mapa] Brak ustalonej lokacji. Uzyj /odswiez lub /mapa_id ID.}
+        }
+    }
+}
+
+#ALIAS {/mapa_id %1}
+{
+    #IF {"$nav_mode" != "idle"} {nav_abort Reczna lokalizacja};
+    #IF {$map_ready == 1}
+    {
+        #REGEX {%1} {^{[1-9][0-9]*}$}
+        {
+            #VARIABLE {manual_vnum} {0};
+            #MAP GOTO {%1};
+            #MAP GET ROOMVNUM manual_vnum;
+            #IF {$manual_vnum == %1}
+            {
+                #VARIABLE {room_id} {$manual_vnum};
+                #MAP GET ROOMID room_internal;
+                #VARIABLE {room_state} {reczna};
+                #VARIABLE {room_hash} {brak};
+                #SHOWME {[Mapa] Recznie ustawiono ID $room_id ($room_internal), niepotwierdzone przez GMCP.}
+            }
+            {
+                #SHOWME {[Mapa] Nie znaleziono wskazanego ID.}
+            }
+        }
+        {
+            #SHOWME {[Mapa] Uzycie: /mapa_id 12345}
+        }
+    }
+}
+
+#NOP --- Polaczenie i logowanie ---;
+#EVENT {SESSION CONNECTED}
+{
+    #VARIABLE {login_pending} {0};
+    #VARIABLE {generic_gmcp_seen} {0};
+    #VARIABLE {room_id} {0};
+    #VARIABLE {room_internal} {-};
+    #VARIABLE {room_hash} {brak};
+    #VARIABLE {room_state} {start};
+    #VARIABLE {room_raw} {brak danych};
+    nav_reset;
+    arkadia_load_map;
+    nav_load_shortcuts;
+    #SHOWME {<118>[Arkadia] Polaczono z serwerem.<088>};
+    #IF {"$arkadia_name" != "TWOJA_POSTAC" && "$arkadia_name" != ""}
+    {
+        #VARIABLE {login_pending} {1};
+        #SEND {$arkadia_name}
+    }
+    {
+        #SHOWME {[Arkadia] Wpisz imie postaci recznie.}
+    }
+}
+
+#ACTION {^Witaj, %1. Podaj swe haslo:}
+{
+    #IF {$login_pending == 1}
+    {
+        #VARIABLE {login_pending} {0};
+        #IF {$arkadia_auto_password == 1}
+        {
+            #IF {"$arkadia_password" == "TWOJE_HASLO" || "$arkadia_password" == ""}
+            {
+                #SHOWME {[Arkadia] Nie ustawiono hasla. Wpisz je recznie.}
+            }
+            {
+                #SEND {$arkadia_password}
+            }
+        }
+        {
+            #SHOWME {[Arkadia] Wpisz haslo recznie.}
+        }
+    }
+}
+
+#EVENT {SESSION DISCONNECTED}
+{
+    nav_reset;
+    #VARIABLE {room_id} {0};
+    #VARIABLE {room_state} {rozlaczono}
+}
+
+#EVENT {IAC WILL GMCP}
+{
+    #SEND {\xFF\xFD\xC9\};
+    #SEND {\xFF\xFA\xC9Core.Supports.Set ["Core","Char","Room"]\xFF\xF0\};
+    #SHOWME {<118>[GMCP] Wlaczono obsluge Core, Char i Room.<088>}
+}
+
+#NOP --- Przetwarzanie lokalizacji GMCP ---;
+#ALIAS {arkadia_char_info}
+{
+    #VARIABLE {login_pending} {0};
+    #SHOWME {<118>[Arkadia] Postac zalogowana (Char.Info).<088>};
+    #SEND {\xFF\xFA\xC9Room.Info\xFF\xF0\}
+}
+
+#ALIAS {arkadia_room_info}
+{
+    #VARIABLE {room_new_id} {0};
+    #VARIABLE {room_new_hash} {brak};
+    #IF {&{room_data[map][x]} && &{room_data[map][y]} && &{room_data[map][name]}}
+    {
+        #VARIABLE {room_z} {0};
+        #IF {&{room_data[map][z]}} {#VARIABLE {room_z} {$room_data[map][z]}};
+        #VARIABLE {room_new_hash} {${room_data[map][x]}:${room_data[map][y]}:${room_z}:${room_data[map][name]}};
+        #IF {$map_ready == 1 && &{arkadia_lookup[$room_new_hash]}}
+        {
+            #VARIABLE {room_new_id} {$arkadia_lookup[$room_new_hash]}
+        }
+    };
+    #VARIABLE {nav_previous_room} {$room_id};
+    nav_room_packet;
+    #IF {$room_new_id > 0}
+    {
+        #IF {$room_new_id != $room_id || "$room_state" != "gmcp"}
+        {
+            #MAP GOTO {$room_new_id};
+            #MAP GET ROOMVNUM confirmed_vnum;
+            #IF {$confirmed_vnum == $room_new_id}
+            {
+                #VARIABLE {room_id} {$confirmed_vnum};
+                #MAP GET ROOMID room_internal;
+                #IF {$nav_inferred == 1}
+                {
+                    #VARIABLE {room_state} {sledzona};
+                    #SHOWME {<118>[Trasa] ID: $room_id | internal_id: $room_internal | sledzona po wyjsciach<088>}
+                }
+                {
+                    #VARIABLE {room_state} {gmcp};
+                    #SHOWME {<118>[GMCP] ID: $room_id | internal_id: $room_internal | $room_new_hash<088>}
+                }
+            }
+            {
+                nav_abort Brak lokacji w mapie;
+                arkadia_unlocate
+            }
+        };
+        #VARIABLE {room_hash} {$room_new_hash};
+        #IF {"$nav_mode" != "idle" && "$nav_phase" == "moving" && $room_id != $nav_previous_room && $room_id == $nav_steps[$nav_index][to]}
+        {
+            nav_reached_step
+        }
+    }
+    {
+        arkadia_unlocate;
+        #VARIABLE {room_hash} {$room_new_hash};
+        #IF {"$room_new_hash" == "brak"}
+        {
+            #VARIABLE {room_state} {brak_gmcp};
+            #SHOWME {<138>[GMCP] Brak wspolrzednych. Pozycja nieznana.<088>}
+        }
+        {
+            #VARIABLE {room_state} {brak_hash};
+            #SHOWME {<138>[GMCP] Brak dopasowania w indeksie: $room_new_hash<088>}
+        }
+    }
+}
+
+#EVENT {IAC SB GMCP}
+{
+    #VARIABLE {generic_gmcp_seen} {1};
+    #FORMAT {gmcp_module} {%l} {%0};
+    #IF {"$gmcp_module" == "char.info"} {arkadia_char_info};
+    #IF {"$gmcp_module" == "room.info"}
+    {
+        #VARIABLE {room_data} {%1};
+        #VARIABLE {room_raw} {%2};
+        arkadia_room_info
+    }
+}
+
+#NOP Zgodnosc ze starszymi klientami (np. 2.02.03), ktore wywoluja jedynie zdarzenie IAC SE.;
+#EVENT {IAC SB GMCP room.info IAC SE}
+{
+    #IF {$generic_gmcp_seen == 0}
+    {
+        #VARIABLE {room_data} {%0};
+        #VARIABLE {room_raw} {%1};
+        arkadia_room_info
+    }
+}
+#EVENT {IAC SB GMCP Room.Info IAC SE}
+{
+    #IF {$generic_gmcp_seen == 0}
+    {
+        #VARIABLE {room_data} {%0};
+        #VARIABLE {room_raw} {%1};
+        arkadia_room_info
+    }
+}
+#EVENT {IAC SB GMCP char.info IAC SE}
+{
+    #IF {$generic_gmcp_seen == 0} {arkadia_char_info}
+}
+#EVENT {IAC SB GMCP Char.Info IAC SE}
+{
+    #IF {$generic_gmcp_seen == 0} {arkadia_char_info}
+}
+
+#ALIAS {/lokacja}
+{
+    #SHOWME {[Mapa] ID: $room_id | internal_id: $room_internal | hash: $room_hash | status: $room_state}
+}
+
+#ALIAS {/gmcp}
+{
+    #SHOWME {[GMCP] Room.Info: $room_raw}
+}
+
+#ALIAS {/odswiez}
+{
+    #IF {"$nav_mode" != "idle"} {nav_abort Reczne odswiezenie};
+    #SEND {\xFF\xFA\xC9Room.Info\xFF\xF0\}
+}
+
+#IF {&{arkadia_name} && &{arkadia_password} && &{arkadia_auto_password}}
+{
+    #IF {$arkadia_auto_password == 0 || $arkadia_auto_password == 1}
+    {
+        #SESSION {Arkadia} {$arkadia_host} {$arkadia_port}
+    }
+    {
+        #SHOWME {[Arkadia] W run.tin ustaw arkadia_auto_password na 0 lub 1.}
+    }
+}
+{
+    #SHOWME {[Arkadia] Brak konfiguracji logowania. Uruchom tt++ run.tin.}
+}

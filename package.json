@@ -1,0 +1,13 @@
+{
+  "name": "arkadia-tintin-map-converter",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Convert Delwing Mudlet map to TinTin++",
+  "scripts": {
+    "convert": "node convert-map.mjs"
+  },
+  "dependencies": {
+    "mudlet-map-binary-reader": "2.0.0"
+  }
+}

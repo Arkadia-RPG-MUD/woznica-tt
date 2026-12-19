@@ -1,0 +1,11 @@
+#NOP Test offline - bez serwera i bez danych logowania.;
+#MESSAGE {VARIABLE} {OFF}
+#MAP READ {arkadia.map}
+#MAP INFO
+#MAP GOTO 1
+#MAP GET ROOMVNUM room_number
+#MAP GET ROOMID room_internal
+#MAP GET ROOMAREA room_area
+#SHOWME {[TEST OFFLINE] ID: $room_number | internal_id: $room_internal | obszar: $room_area}
+#MAP MAP 12 70
+#SHOWME {[TEST OFFLINE] To przykladowa lokacja, nie pozycja postaci. Wyjscie: #end}

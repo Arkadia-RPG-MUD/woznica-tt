@@ -1,0 +1,26 @@
+{
+  "source": "https://github.com/Delwing/arkadia-mapa/raw/refs/heads/master/map_master3.dat",
+  "sourceSha256": "9a16eeba21bbe78aa276790ee3d85df9e340783814eadcf7cc8de8ece2cfbe72",
+  "mudletMapVersion": 20,
+  "mapRelease": "0.260.0",
+  "mapRevision": "be9aaa738d6599ad0b9e00ab84b62fadaca64b5f",
+  "rooms": 26989,
+  "areas": 60,
+  "maxVnum": 27211,
+  "regularExits": 92162,
+  "specialExits": 4283,
+  "totalExits": 96445,
+  "gmcpHashes": 7590,
+  "withInternalId": 26987,
+  "coloredRooms": 23454,
+  "lockedRooms": 18,
+  "lockedExits": 248,
+  "shortenedSymbols": 2,
+  "omittedExits": 0,
+  "limitations": [
+    "Only hashes present in Mudlet map are authoritative for GMCP localization.",
+    "Native TinTin map draws relative graph geometry, not Mudlet custom lines or map labels.",
+    "Full symbols are in roomdata; display symbols longer than 2 characters are shortened.",
+    "Door state is retained as exit data, not an open/close automation."
+  ]
+}

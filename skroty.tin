@@ -1,0 +1,218 @@
+#CLASS {nav_shortcuts} OPEN
+#VARIABLE {nav_shortcuts[alimento]} {{id}{5601}{desc}{Tratwa Alimento - Kreutzhofen}}
+#VARIABLE {nav_shortcuts[anchor]} {{id}{3765}{desc}{Poczta w Anchor}}
+#VARIABLE {nav_shortcuts[anchorw]} {{id}{3757}{desc}{Woz: Anchor Zboje}}
+#VARIABLE {nav_shortcuts[aver]} {{id}{6527}{desc}{Poczta w Averheim}}
+#VARIABLE {nav_shortcuts[averheim]} {{id}{6527}{desc}{Poczta w Averheim}}
+#VARIABLE {nav_shortcuts[averheimw]} {{id}{6524}{desc}{Woz: Averheim}}
+#VARIABLE {nav_shortcuts[baccala]} {{id}{9788}{desc}{Poczta w Baccali}}
+#VARIABLE {nav_shortcuts[bank]} {{id}{893}{desc}{Bank Scala}}
+#VARIABLE {nav_shortcuts[baszta]} {{id}{8664}{desc}{Baszta Fort}}
+#VARIABLE {nav_shortcuts[bkw]} {{id}{539}{desc}{Woz: Bialy Kiel Dziedziniec}}
+#VARIABLE {nav_shortcuts[blaviken]} {{id}{4035}{desc}{Poczta w Blaviken}}
+#VARIABLE {nav_shortcuts[blavikenw]} {{id}{4034}{desc}{Woz: Blaviken przed Poczta}}
+#VARIABLE {nav_shortcuts[blekitnawstega]} {{id}{6428}{desc}{Port: Blekitna Wstega}}
+#VARIABLE {nav_shortcuts[blekitnawstegaw]} {{id}{6428}{desc}{Woz: Blekitna Wstega}}
+#VARIABLE {nav_shortcuts[bobo]} {{id}{3025}{desc}{Wioska Bobolakow Poczta}}
+#VARIABLE {nav_shortcuts[bobolaki]} {{id}{3025}{desc}{Wioska Bobolakow Poczta}}
+#VARIABLE {nav_shortcuts[bobolakiw]} {{id}{3023}{desc}{Woz: Bobolakowo (przed poczta)}}
+#VARIABLE {nav_shortcuts[bodrog]} {{id}{3160}{desc}{Poczta w Twierdzy Bodrog}}
+#VARIABLE {nav_shortcuts[bodrogw]} {{id}{3149}{desc}{Woz: Bodrog}}
+#VARIABLE {nav_shortcuts[bogenhafen]} {{id}{7543}{desc}{Poczta w Bogenhafen}}
+#VARIABLE {nav_shortcuts[bpajaki]} {{id}{3268}{desc}{Pajaki Bodrog}}
+#VARIABLE {nav_shortcuts[brokn]} {{id}{3696}{desc}{Brokilon Polnoc}}
+#VARIABLE {nav_shortcuts[broknw]} {{id}{3712}{desc}{Woz: Wioska przy Brokilona od POLNOCY}}
+#VARIABLE {nav_shortcuts[broksw]} {{id}{10763}{desc}{Woz: Brokilon Poludniowe wejscie}}
+#VARIABLE {nav_shortcuts[bryczki]} {{id}{8030}{desc}{Bryczki Ishtar}}
+#VARIABLE {nav_shortcuts[buki]} {{id}{8089}{desc}{Stare Buki}}
+#VARIABLE {nav_shortcuts[bukiw]} {{id}{8089}{desc}{Woz: Stare Buki}}
+#VARIABLE {nav_shortcuts[buty]} {{id}{22266}{desc}{Chata Trapera - buty}}
+#VARIABLE {nav_shortcuts[bwstegaw]} {{id}{6428}{desc}{Woz: Blekitna Wstega}}
+#VARIABLE {nav_shortcuts[campo]} {{id}{5469}{desc}{Poczta w Campogrotta}}
+#VARIABLE {nav_shortcuts[campogrottaw]} {{id}{5468}{desc}{Woz: Campogrotta przed poczta}}
+#VARIABLE {nav_shortcuts[campow]} {{id}{5468}{desc}{Woz: Campogrotta przed poczta}}
+#VARIABLE {nav_shortcuts[carbon]} {{id}{1476}{desc}{Poczta Twierdza pod Gora Carbon}}
+#VARIABLE {nav_shortcuts[carbonw]} {{id}{1434}{desc}{Woz: Carbon przy Tablicy}}
+#VARIABLE {nav_shortcuts[carraigh]} {{id}{10175}{desc}{Ard Carraigh Karczma}}
+#VARIABLE {nav_shortcuts[carrerasw]} {{id}{680}{desc}{Woz: Zajad Nadrzeczny - Carreras}}
+#VARIABLE {nav_shortcuts[cechw]} {{id}{846}{desc}{Woz: Novigrad Cech Kupcow}}
+#VARIABLE {nav_shortcuts[ckn]} {{id}{847}{desc}{Gildia: Cech Kupiecki Novigradu}}
+#VARIABLE {nav_shortcuts[cknw]} {{id}{846}{desc}{Woz: CKN - Cech Kupiecki Novigardu}}
+#VARIABLE {nav_shortcuts[cm]} {{id}{938}{desc}{Cmentarz Lyria}}
+#VARIABLE {nav_shortcuts[craag]} {{id}{10495}{desc}{Poczta Craag Ros}}
+#VARIABLE {nav_shortcuts[craagrosw]} {{id}{1706}{desc}{Woz: Craag Ros}}
+#VARIABLE {nav_shortcuts[craagw]} {{id}{1706}{desc}{Woz: Craag Ros}}
+#VARIABLE {nav_shortcuts[daevon]} {{id}{10046}{desc}{Poczta w Daevon}}
+#VARIABLE {nav_shortcuts[daevonw]} {{id}{4590}{desc}{Woz: Daevon Tablica}}
+#VARIABLE {nav_shortcuts[damaris]} {{id}{3836}{desc}{Damaris}}
+#VARIABLE {nav_shortcuts[damarisw]} {{id}{8}{desc}{Damaris Woz}}
+#VARIABLE {nav_shortcuts[ebino]} {{id}{11145}{desc}{Poczta w Ebino}}
+#VARIABLE {nav_shortcuts[ebinow]} {{id}{5372}{desc}{Woz: Ebino przed poczta}}
+#VARIABLE {nav_shortcuts[eldar]} {{id}{10251}{desc}{Poczta w Eldar}}
+#VARIABLE {nav_shortcuts[eldarw]} {{id}{10250}{desc}{Woz: Wioska Eldar}}
+#VARIABLE {nav_shortcuts[endriagi]} {{id}{3369}{desc}{Endriagi przy Osadzie}}
+#VARIABLE {nav_shortcuts[erbendorf]} {{id}{8012}{desc}{Plac w Erbendorf}}
+#VARIABLE {nav_shortcuts[eysenlaan]} {{id}{22948}{desc}{Poczta w Eysenlaan}}
+#VARIABLE {nav_shortcuts[eysenlaanw]} {{id}{8020}{desc}{Woz: Eysenlaan}}
+#VARIABLE {nav_shortcuts[fandall]} {{id}{1364}{desc}{Poczta w Fandall}}
+#VARIABLE {nav_shortcuts[fil]} {{id}{2515}{desc}{Wydzial Filozofii Oxenfurt}}
+#VARIABLE {nav_shortcuts[formity]} {{id}{8288}{desc}{Formity Gory Szare - Adirn}}
+#VARIABLE {nav_shortcuts[fort]} {{id}{2674}{desc}{Wejscie do fortu - Lyria}}
+#VARIABLE {nav_shortcuts[gar]} {{id}{54}{desc}{Garnizon WKS}}
+#VARIABLE {nav_shortcuts[gark]} {{id}{486}{desc}{Woz: Garnizon Kowal we Wiosce Mysliwskiej}}
+#VARIABLE {nav_shortcuts[garnizon]} {{id}{56}{desc}{Garnizon Lyria}}
+#VARIABLE {nav_shortcuts[garp]} {{id}{113}{desc}{Garnizon Poczta}}
+#VARIABLE {nav_shortcuts[gars]} {{id}{9685}{desc}{Garnizon Sklep}}
+#VARIABLE {nav_shortcuts[garw]} {{id}{10304}{desc}{Woz: Garnizon WKS dla Wozu}}
+#VARIABLE {nav_shortcuts[gbib]} {{id}{109}{desc}{Garnizon Biblioteka}}
+#VARIABLE {nav_shortcuts[gelibol]} {{id}{4533}{desc}{Poczta w Gelibolu}}
+#VARIABLE {nav_shortcuts[gelibolw]} {{id}{4163}{desc}{Woz: Gelibol Tablica}}
+#VARIABLE {nav_shortcuts[gidl]} {{id}{81}{desc}{Garnizon Idlowanie}}
+#VARIABLE {nav_shortcuts[gkow]} {{id}{487}{desc}{Kowal Wsioka Misliwska}}
+#VARIABLE {nav_shortcuts[golem]} {{id}{11684}{desc}{Golem Redcapy}}
+#VARIABLE {nav_shortcuts[golemw]} {{id}{1813}{desc}{Woz: Golem}}
+#VARIABLE {nav_shortcuts[gpo]} {{id}{113}{desc}{Garnizon Poczta}}
+#VARIABLE {nav_shortcuts[gryf]} {{id}{22511}{desc}{Wiatrak Gryfa}}
+#VARIABLE {nav_shortcuts[gryfw]} {{id}{1782}{desc}{Woz: Gryf}}
+#VARIABLE {nav_shortcuts[guleta]} {{id}{8032}{desc}{Poczta w Guleta}}
+#VARIABLE {nav_shortcuts[guletaw]} {{id}{8027}{desc}{Woz: Guleta, Aedirn}}
+#VARIABLE {nav_shortcuts[gzb]} {{id}{99}{desc}{Garnizon Zbrojownia}}
+#VARIABLE {nav_shortcuts[hagge]} {{id}{10013}{desc}{Poczta w Hagge}}
+#VARIABLE {nav_shortcuts[haggew]} {{id}{9990}{desc}{Woz: Hagge}}
+#VARIABLE {nav_shortcuts[jouinard]} {{id}{7653}{desc}{Poczta w Jouinard}}
+#VARIABLE {nav_shortcuts[kadrin]} {{id}{14987}{desc}{Poczta w Karak Kadrin}}
+#VARIABLE {nav_shortcuts[karak]} {{id}{11342}{desc}{Poczta w Karak Varn}}
+#VARIABLE {nav_shortcuts[kg]} {{id}{15501}{desc}{Kompania Gryfa}}
+#VARIABLE {nav_shortcuts[kiki]} {{id}{9051}{desc}{Kikimory }}
+#VARIABLE {nav_shortcuts[kikiw]} {{id}{260}{desc}{Woz: Kikimory}}
+#VARIABLE {nav_shortcuts[kociepole]} {{id}{3457}{desc}{Kocie Pole}}
+#VARIABLE {nav_shortcuts[kociepolew]} {{id}{3457}{desc}{Woz: Kocie Pole}}
+#VARIABLE {nav_shortcuts[kowal]} {{id}{487}{desc}{Kowal w Osadzie mysliwskiej}}
+#VARIABLE {nav_shortcuts[kowalw]} {{id}{486}{desc}{Woz: Kowal w Osadzie Mysliwskiej}}
+#VARIABLE {nav_shortcuts[krainazgromadzeniaw]} {{id}{6710}{desc}{Woz: Kraina Zgromadzenia}}
+#VARIABLE {nav_shortcuts[kreu]} {{id}{5182}{desc}{Poczta w Kreutzhofen}}
+#VARIABLE {nav_shortcuts[kreutzw]} {{id}{5200}{desc}{Woz: Kreutzhoffen}}
+#VARIABLE {nav_shortcuts[krolken]} {{id}{8613}{desc}{Krolken Carbon}}
+#VARIABLE {nav_shortcuts[krolkenw]} {{id}{1140}{desc}{Woz: Krolken}}
+#VARIABLE {nav_shortcuts[ks]} {{id}{5205}{desc}{Kreutzhofen Sklep}}
+#VARIABLE {nav_shortcuts[kz]} {{id}{11215}{desc}{Poczta w Krainie Zgromadzenia}}
+#VARIABLE {nav_shortcuts[kzw]} {{id}{6710}{desc}{Woz: Kraina Zgromadzenia}}
+#VARIABLE {nav_shortcuts[lany]} {{id}{675}{desc}{Wies Lany}}
+#VARIABLE {nav_shortcuts[lanyw]} {{id}{675}{desc}{Woz: Wies Lany}}
+#VARIABLE {nav_shortcuts[las]} {{id}{2652}{desc}{Las Lyria - mapa}}
+#VARIABLE {nav_shortcuts[lodowetrolle]} {{id}{19516}{desc}{Lowode Trolle - Mahakam. DO PRZEPLYNIECIA TUNEL}}
+#VARIABLE {nav_shortcuts[marguilles]} {{id}{4885}{desc}{Marguilles}}
+#VARIABLE {nav_shortcuts[marguillesw]} {{id}{4885}{desc}{Woz: Marguilles}}
+#VARIABLE {nav_shortcuts[maribor]} {{id}{176}{desc}{Poczta w Mariborze}}
+#VARIABLE {nav_shortcuts[max]} {{id}{15917}{desc}{Fort Max}}
+#VARIABLE {nav_shortcuts[merceaux]} {{id}{7744}{desc}{Woz: Postoj dylizansu w Merceaux-Descloux}}
+#VARIABLE {nav_shortcuts[moczarki]} {{id}{153}{desc}{moczarki}}
+#VARIABLE {nav_shortcuts[moczaryw]} {{id}{694}{desc}{Woz: Moczary przy Mariborze}}
+#VARIABLE {nav_shortcuts[mons]} {{id}{1608}{desc}{Poczta w Mons Arx}}
+#VARIABLE {nav_shortcuts[monsw]} {{id}{1620}{desc}{Woz: Mons Arx}}
+#VARIABLE {nav_shortcuts[montlac]} {{id}{7786}{desc}{Wioska Montlac}}
+#VARIABLE {nav_shortcuts[montlacw]} {{id}{7786}{desc}{Woz: Wioska Montlac}}
+#VARIABLE {nav_shortcuts[nadrzecze]} {{id}{3583}{desc}{Nadrzecze Port}}
+#VARIABLE {nav_shortcuts[nadrzeczew]} {{id}{3583}{desc}{Woz: Nadrzecze Port}}
+#VARIABLE {nav_shortcuts[novi]} {{id}{841}{desc}{Poczta w Novigradzie}}
+#VARIABLE {nav_shortcuts[noviw]} {{id}{836}{desc}{Woz: Novigrad Tablica}}
+#VARIABLE {nav_shortcuts[nuln]} {{id}{7335}{desc}{Poczta w Nuln}}
+#VARIABLE {nav_shortcuts[nulnpw]} {{id}{7332}{desc}{Woz: Nuln Poczta}}
+#VARIABLE {nav_shortcuts[nulnw]} {{id}{6885}{desc}{Woz: Nuln Tablica}}
+#VARIABLE {nav_shortcuts[obawa]} {{id}{3221}{desc}{Dylizans w Obawie - Port}}
+#VARIABLE {nav_shortcuts[obawaw]} {{id}{3241}{desc}{Woz: Obawa Port}}
+#VARIABLE {nav_shortcuts[obserwatorium]} {{id}{22496}{desc}{Opuszczone obserwatorium w Mahakamie}}
+#VARIABLE {nav_shortcuts[orki]} {{id}{6153}{desc}{Orki Wissenladn}}
+#VARIABLE {nav_shortcuts[osada]} {{id}{21485}{desc}{Osada w Puszczy}}
+#VARIABLE {nav_shortcuts[osadaw]} {{id}{3343}{desc}{Woz: Osada}}
+#VARIABLE {nav_shortcuts[ox]} {{id}{853}{desc}{Poczta w Oxenfurt}}
+#VARIABLE {nav_shortcuts[oxw]} {{id}{798}{desc}{Woz: Oxenfurt Tablica}}
+#VARIABLE {nav_shortcuts[parravonnw]} {{id}{19302}{desc}{Woz: Parravon Polnocna Brama}}
+#VARIABLE {nav_shortcuts[parravonproms]} {{id}{7733}{desc}{Prom Parravon poludniowa strona}}
+#VARIABLE {nav_shortcuts[parravonps]} {{id}{7733}{desc}{Prom Parravon poludniowa strona}}
+#VARIABLE {nav_shortcuts[parravonsw]} {{id}{26647}{desc}{Woz: Parravon Poludniowa brama}}
+#VARIABLE {nav_shortcuts[pbobo]} {{id}{3025}{desc}{Wioska Bobolakow Poczta}}
+#VARIABLE {nav_shortcuts[perrache]} {{id}{7832}{desc}{Wies Perrache (Wissenland)}}
+#VARIABLE {nav_shortcuts[perrachew]} {{id}{7832}{desc}{Woz: Wies Perrache (Wissenland)}}
+#VARIABLE {nav_shortcuts[piana]} {{id}{2599}{desc}{Poczta w Pianie}}
+#VARIABLE {nav_shortcuts[pianaw]} {{id}{764}{desc}{Woz: Postoj dyzlizansu w Pianie}}
+#VARIABLE {nav_shortcuts[pizs]} {{id}{6472}{desc}{Poczta w Imperium Zakon Sigmara}}
+#VARIABLE {nav_shortcuts[plecak]} {{id}{11588}{desc}{Odlozony plecak}}
+#VARIABLE {nav_shortcuts[pluskwa]} {{id}{16568}{desc}{Pluskwa Scala - LEZE}}
+#VARIABLE {nav_shortcuts[podmoklalaka]} {{id}{3698}{desc}{Podmokla Laka}}
+#VARIABLE {nav_shortcuts[podmoklalakaw]} {{id}{3698}{desc}{Woz: Podmokla Laka}}
+#VARIABLE {nav_shortcuts[posada]} {{id}{4370}{desc}{Poczta w Posadzie}}
+#VARIABLE {nav_shortcuts[posadaw]} {{id}{4381}{desc}{Woz: Skrzyzowanie pomiedzy Gorna a Dolna Posada}}
+#VARIABLE {nav_shortcuts[pukacz]} {{id}{15065}{desc}{Pukacz Rinde}}
+#VARIABLE {nav_shortcuts[pustkowia]} {{id}{6404}{desc}{Pustkowia}}
+#VARIABLE {nav_shortcuts[pustkowiaw]} {{id}{6404}{desc}{Woz: Pustkowia Imperium}}
+#VARIABLE {nav_shortcuts[pustynia]} {{id}{8208}{desc}{Pustynia Zerrikanska Wejscie}}
+#VARIABLE {nav_shortcuts[pustyniaw]} {{id}{8205}{desc}{Woz: Pustynia Zerrikanska}}
+#VARIABLE {nav_shortcuts[quenelles]} {{id}{4737}{desc}{Poczta Quenelles}}
+#VARIABLE {nav_shortcuts[quenellesw]} {{id}{4663}{desc}{Woz: Quenelles}}
+#VARIABLE {nav_shortcuts[quenw]} {{id}{4663}{desc}{Woz: Quenelles}}
+#VARIABLE {nav_shortcuts[redanskaw]} {{id}{16651}{desc}{Woz: Puszcza Redanska - Wejscie od Hagge}}
+#VARIABLE {nav_shortcuts[rinde]} {{id}{1994}{desc}{Poczta w Rinde}}
+#VARIABLE {nav_shortcuts[rindepukacz]} {{id}{2913}{desc}{Woz: Rinde Pukacz}}
+#VARIABLE {nav_shortcuts[rinderuiny]} {{id}{24488}{desc}{Woz: Ruiny w Rinde}}
+#VARIABLE {nav_shortcuts[rinderuinyw]} {{id}{24488}{desc}{Woz: Rinde Ruiny W}}
+#VARIABLE {nav_shortcuts[rindew]} {{id}{1998}{desc}{Woz: Rinde Centrum dla Wozu}}
+#VARIABLE {nav_shortcuts[rwichty]} {{id}{1922}{desc}{Rinde Wichty}}
+#VARIABLE {nav_shortcuts[ryby]} {{id}{8103}{desc}{Ryby}}
+#VARIABLE {nav_shortcuts[salignac]} {{id}{4913}{desc}{Poczta w Salignac La Rouge}}
+#VARIABLE {nav_shortcuts[salignacw]} {{id}{4908}{desc}{Woz: Salignac}}
+#VARIABLE {nav_shortcuts[sb]} {{id}{893}{desc}{Scala Bank}}
+#VARIABLE {nav_shortcuts[sblekitnawstega]} {{id}{6428}{desc}{Statek Blekitna Wstega}}
+#VARIABLE {nav_shortcuts[sc]} {{id}{4186}{desc}{Shaerwedd Wejscie do puszczy}}
+#VARIABLE {nav_shortcuts[scala]} {{id}{911}{desc}{Poczta w Scala}}
+#VARIABLE {nav_shortcuts[scalap]} {{id}{927}{desc}{Woz: Scala Port}}
+#VARIABLE {nav_shortcuts[scalaw]} {{id}{874}{desc}{Scala - postoj dla wozow}}
+#VARIABLE {nav_shortcuts[scorcio]} {{id}{5688}{desc}{Wies Scorcio}}
+#VARIABLE {nav_shortcuts[scorciow]} {{id}{5688}{desc}{Wies Scorcio}}
+#VARIABLE {nav_shortcuts[sejf]} {{id}{9324}{desc}{Sejf w Poludniowej Tamerii}}
+#VARIABLE {nav_shortcuts[sgww]} {{id}{3285}{desc}{Woz: Stowarzyszenie Gnomich Wynalazcow}}
+#VARIABLE {nav_shortcuts[slignac]} {{id}{4913}{desc}{Poczta w Salignac La Rouge}}
+#VARIABLE {nav_shortcuts[smok]} {{id}{22498}{desc}{Lodowy Smok w Mahakamie}}
+#VARIABLE {nav_shortcuts[smokw]} {{id}{1755}{desc}{Woz: Smok w lodowej jaskini. Lodowe trolle}}
+#VARIABLE {nav_shortcuts[stara]} {{id}{16565}{desc}{Pluskwy - Leze - Scala}}
+#VARIABLE {nav_shortcuts[starebuki]} {{id}{8089}{desc}{Stare Buki}}
+#VARIABLE {nav_shortcuts[sterowiec]} {{id}{1844}{desc}{Sterowiec Gnomow Hagge}}
+#VARIABLE {nav_shortcuts[straznica]} {{id}{19159}{desc}{Straznica Mahakam}}
+#VARIABLE {nav_shortcuts[straznicaw]} {{id}{1011}{desc}{Woz: Straznica - miejsce dla wozu}}
+#VARIABLE {nav_shortcuts[suchakepa]} {{id}{4092}{desc}{Woz: Sucha Kepa}}
+#VARIABLE {nav_shortcuts[suchakepaw]} {{id}{4092}{desc}{Woz: Wies Sucha Kepa}}
+#VARIABLE {nav_shortcuts[szczatki]} {{id}{184}{desc}{Maribor - Sprzedaz szczatkow - Woz}}
+#VARIABLE {nav_shortcuts[sztolniaw]} {{id}{1677}{desc}{Woz: Sztolnia przy Mons Arx}}
+#VARIABLE {nav_shortcuts[tadrig]} {{id}{7137}{desc}{Tadrig (Averland, na E od Nuln)}}
+#VARIABLE {nav_shortcuts[tadrigw]} {{id}{7137}{desc}{Woz: Tadrig (Averland, na E od Nuln)}}
+#VARIABLE {nav_shortcuts[toskania]} {{id}{5263}{desc}{Poczta w Toskanii}}
+#VARIABLE {nav_shortcuts[toskaniaw]} {{id}{5260}{desc}{Woz: Toskania przed poczta}}
+#VARIABLE {nav_shortcuts[tretagorw]} {{id}{2824}{desc}{Woz: Tretagor Wejscie do Skarbca Zywiolakow}}
+#VARIABLE {nav_shortcuts[tretogor]} {{id}{2880}{desc}{Podgrodzie Tretogoru}}
+#VARIABLE {nav_shortcuts[tretogorw]} {{id}{2882}{desc}{Woz: Podgrodzie Tretogoru}}
+#VARIABLE {nav_shortcuts[troll]} {{id}{1690}{desc}{Troll mostowy}}
+#VARIABLE {nav_shortcuts[trollica]} {{id}{24859}{desc}{Przed krata do trollicy}}
+#VARIABLE {nav_shortcuts[upior]} {{id}{19806}{desc}{Upior w Kaedwen}}
+#VARIABLE {nav_shortcuts[upiorw]} {{id}{4185}{desc}{Woz: Upior}}
+#VARIABLE {nav_shortcuts[urbimo]} {{id}{5877}{desc}{Poczta w Urbimo}}
+#VARIABLE {nav_shortcuts[urbimow]} {{id}{5947}{desc}{Woz: Urbimo port - Statek do Novigradu}}
+#VARIABLE {nav_shortcuts[val]} {{id}{20194}{desc}{Poczta w Val'kare}}
+#VARIABLE {nav_shortcuts[varieno]} {{id}{5988}{desc}{Poczta w Varieno}}
+#VARIABLE {nav_shortcuts[varienow]} {{id}{5985}{desc}{Woz: Varieno}}
+#VARIABLE {nav_shortcuts[verdenw]} {{id}{3145}{desc}{Woz: Verden Zaulek}}
+#VARIABLE {nav_shortcuts[viadaza]} {{id}{5798}{desc}{Viadaza wies}}
+#VARIABLE {nav_shortcuts[viadazaw]} {{id}{5798}{desc}{Woz: Viadaza wiesc}}
+#VARIABLE {nav_shortcuts[wije]} {{id}{8685}{desc}{Wije Wioska bobolakow}}
+#VARIABLE {nav_shortcuts[wijew]} {{id}{8670}{desc}{Woz: Wije przy Bobolakach}}
+#VARIABLE {nav_shortcuts[wilkolak]} {{id}{3305}{desc}{Wilkolak Maribor}}
+#VARIABLE {nav_shortcuts[wilkw]} {{id}{3308}{desc}{Woz: Wilkolak w Brugge}}
+#VARIABLE {nav_shortcuts[witt]} {{id}{6935}{desc}{Kowal Wittenhausen}}
+#VARIABLE {nav_shortcuts[wojn]} {{id}{3599}{desc}{Scala Wojownik N Polnoc}}
+#VARIABLE {nav_shortcuts[worek]} {{id}{22120}{desc}{Worek}}
+#VARIABLE {nav_shortcuts[woz]} {{id}{54}{desc}{GPS Woz}}
+#VARIABLE {nav_shortcuts[wyzima]} {{id}{339}{desc}{Poczta w Wyzimie}}
+#VARIABLE {nav_shortcuts[wyzimaw]} {{id}{312}{desc}{Woz: Wyzima Tablica}}
+#VARIABLE {nav_shortcuts[xamus]} {{id}{8668}{desc}{Frot - Xamus}}
+#VARIABLE {nav_shortcuts[zajazd]} {{id}{680}{desc}{Zajad Nadrzeczny}}
+#VARIABLE {nav_shortcuts[zjawy]} {{id}{3082}{desc}{Zjawy Brugge}}
+#CLASS {nav_shortcuts} CLOSE
