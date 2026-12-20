@@ -1,2 +1,2 @@
 #NOP Zmien tylko tresc w drugiej parze klamer. Nie wpisuj polecenia krzyknij.;
-#VARIABLE {rek_tekst} {Tanio juz bylo ale jest szybko! Szybkie przewozy w dowolne miejsce! Uslugi Siemowit!}
+#VARIABLE {rek_tekst} {Tanio juz bylo ale jest szybko! Szybkie przewozy w dowolne miejsce! Uslugi $imie_mianownik!}
