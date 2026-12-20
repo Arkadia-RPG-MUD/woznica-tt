@@ -400,15 +400,17 @@
 #ALIAS {/wolniej} {nav_change_walk_pace 1.250000}
 #ALIAS {/szybciej} {nav_change_walk_pace 0.750000}
 
+#ALIAS {stop} {/stop}
 #ALIAS {/stop}
 {
+    #IF {"$nav_mode" == "woz" && $ark_driving == 1} {#SEND {zatrzymaj woz}};
+
     nav_stop;
     #SHOWME {[Chodzik] Zatrzymano.}
 }
 #ALIAS {/idz_stop} {/stop}
 #ALIAS {/woz_stop}
 {
-    #IF {"$nav_mode" != "woz" && $ark_driving == 0} {#SEND {zatrzymaj woz}};
     /stop
 }
 #ALIAS {/chodzik_status}
