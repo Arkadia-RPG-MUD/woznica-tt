@@ -1,5 +1,5 @@
 #NOP Imie aktywnej postaci oraz lokalny slownik pelnych odmian.;
-#VARIABLE {ark_name_version} {0.4.3}
+#VARIABLE {ark_name_version} {0.4.4}
 #SCRIPT {ark_names_file} {test -f imiona.tin && echo 1 || echo 0}
 #IF {"$ark_names_file[1]" == "1"} {#CLASS {ark_names} READ {imiona.tin}}
 

@@ -1,4 +1,8 @@
-# Woźnica 0.4.3 dla TinTin++
+# Woźnica 0.4.4 dla TinTin++
+
+## Aktualizacja w wersji 0.4.4
+
+Obsługa notatek reklamowych na tablicy
 
 ## Aktualizacja z wersji 0.4.2
 

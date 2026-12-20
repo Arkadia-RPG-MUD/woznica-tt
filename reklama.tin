@@ -1,0 +1,62 @@
+#nop ============================================================================
+#nop  Automatyczne odswiezanie notatki na tablicy - komenda: not
+#nop  Zaladuj w TinTin++ przez: #read {reklama.tin}
+#nop ============================================================================
+
+#nop Sciezka do pliku z notatka (jesli odpalasz tt++ z katalogu .tintin/woznica, zmien na: notka.txt)
+#var {not_plik} {notka.txt}
+
+#var {not_skanowanie} {0}
+#var {not_tablica} {0}
+#var {not_ostatni_nr} {0}
+#var {not_moja_nr} {0}
+
+#action {^Jest to tablica ogloszeniowa,} {
+    #if {$not_skanowanie} {
+        #var {not_tablica} {1};
+    };
+}
+
+#action {^%!{ *}{[0-9]+}: %!{.+? +}{[^ ]+}%!{ +[0-9]+ [IVX]+ [0-9]+ *}$} {
+    #if {$not_skanowanie} {
+        #var {not_ostatni_nr} {%1};
+        #if {{%2} == {$imie_mianownik}} {
+            #var {not_moja_nr} {%1};
+        };
+    };
+}
+
+#alias {^not$} {
+    #if {!&imie_mianownik || {$imie_mianownik} == {}} {
+        #showme {<110>[NOT] Brak ustawionej zmiennej imie_mianownik!<099>};
+    };
+    #else {
+        #var {not_skanowanie} {1};
+        #var {not_tablica} {0};
+        #var {not_ostatni_nr} {0};
+        #var {not_moja_nr} {0};
+        #send {ob tablice};
+        #delay {not_ocena} {_not_wykonaj} {0.8};
+    };
+}
+
+#alias {^_not_wykonaj$} {
+    #var {not_skanowanie} {0};
+    #if {!$not_tablica} {
+        #showme {<110>[NOT] Nie znaleziono tablicy ogloszeniowej w tej lokacji.<099>};
+    };
+    #elseif {$not_moja_nr > 0 && $not_moja_nr == $not_ostatni_nr} {
+        #showme {<120>[NOT] Twoja notatka (nr $not_moja_nr) jest juz na ostatnim miejscu!<099>};
+    };
+    #elseif {$not_moja_nr > 0} {
+        #showme {<130>[NOT] Notatka nr $not_moja_nr nie jest ostatnia (ostatnia: $not_ostatni_nr). Usuwam i dodaje ponownie...<099>};
+        #send {usun notke $not_moja_nr};
+        #delay {not_dodaj} {#textin {$not_plik} {0.1}} {0.4};
+        #delay {not_sprawdz} {#send {ob tablice}} {3.8};
+    };
+    #else {
+        #showme {<130>[NOT] Twojej notatki nie ma wsrod ostatnich wpisow. Dodaje...<099>};
+        #textin {$not_plik} {0.1};
+        #delay {not_sprawdz} {#send {ob tablice}} {3.4};
+    };
+}

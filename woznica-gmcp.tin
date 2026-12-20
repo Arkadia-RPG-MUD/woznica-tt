@@ -1,4 +1,4 @@
-#NOP Woznica 0.4.3 - logowanie, GMCP, mapa Arkadii (TinTin++).;
+#NOP Woznica 0.4.4 - logowanie, GMCP, mapa Arkadii (TinTin++).;
 #NOP Uruchamiaj przez run.tin. Dane logowania sa tylko w run.tin.;
 #MESSAGE {VARIABLE} {OFF}
 
@@ -23,7 +23,7 @@
 #VARIABLE {room_state} {start}
 #VARIABLE {room_raw} {brak danych}
 
-#VARIABLE {ark_version} {0.4.3}
+#VARIABLE {ark_version} {0.4.4}
 #VARIABLE {nav_version} {brak}
 #VARIABLE {ark_vehicle_version} {brak}
 #VARIABLE {ark_name_version} {brak}
@@ -33,6 +33,8 @@
 #READ {pojazd.tin}
 #READ {post-walk.tin}
 #READ {imie.tin}
+
+#READ {reklama.tin}
 
 #ALIAS {/wersja}
 {
