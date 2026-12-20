@@ -1,0 +1,130 @@
+#NOP Pasek stanu Arkadii. Progi kolorow i maksima wedlug paska Mudleta.;
+#VARIABLE {ark_bar_version} {0.4.4}
+#VARIABLE {ark_bar_specs}
+{
+    {fatigue}     {{label}{Zme}{max}{9}{green}{3}{red}{7}}
+    {hp}          {{label}{HP}{max}{7}{green}{6}{red}{3}}
+    {encumbrance} {{label}{Prz}{max}{6}{green}{1}{red}{3}}
+    {mana}        {{label}{Man}{max}{8}{green}{6}{red}{2}}
+    {panic}       {{label}{Pan}{max}{5}{green}{1}{red}{4}}
+    {soaked}      {{label}{Pra}{max}{3}{green}{3}{red}{1}}
+    {improve}     {{label}{Pos}{max}{15}{green}{15}{red}{16}}
+    {intox}       {{label}{Upi}{max}{10}{green}{4}{red}{7}}
+    {form}        {{label}{For}{max}{3}{green}{3}{red}{0}}
+}
+#VARIABLE {ark_bar_order} {fatigue;mana;soaked;intox;hp;encumbrance;panic;improve;form}
+#VARIABLE {ark_bar_online} {0}
+#VARIABLE {ark_bar_columns} {5}
+#VARIABLE {ark_bar_rows} {2}
+
+#ALIAS {ark_bar_reset}
+{
+    #VARIABLE {ark_bar_values} {};
+    #VARIABLE {ark_bar_packet} {};
+    #VARIABLE {ark_bar_requested} {0}
+}
+ark_bar_reset
+
+#NOP Char.State moze zawierac tylko zmienione pola. Zero jest prawidlowa wartoscia.;
+#ALIAS {ark_bar_update}
+{
+    #LOCAL {changed} {0};
+    #LOCAL {key} {};
+    #FOREACH {*ark_bar_specs[]} {key}
+    {
+        #IF {&{ark_bar_packet[$key]}}
+        {
+            #LOCAL {value} {$ark_bar_packet[$key]};
+            #IF {"$value" != "{[0-9][0-9]?}"} {#LOCAL {value} {?}};
+            #IF {!&{ark_bar_values[$key]} || "$ark_bar_values[$key]" !== "$value"}
+            {
+                #VARIABLE {ark_bar_values[$key]} {$value};
+                #LOCAL {changed} {1}
+            }
+        }
+    };
+    #IF {$changed} {ark_bar_draw}
+}
+
+#FUNCTION {ark_bar_field}
+{
+    #LOCAL {spec} {$ark_bar_specs[%1]};
+    #LOCAL {limit} {$spec[max]};
+    #LOCAL {value} {?};
+    #LOCAL {tint} {<088>};
+    #IF {&{ark_bar_values[%1]}} {#LOCAL {value} {$ark_bar_values[%1]}};
+    #IF {"$value" !== "?"}
+    {
+        #NOP GMCP podaje kondycje 0..6. Mudlet pokazuje 1..7.;
+        #IF {"%1" == "hp"} {#MATH {value} {$value + 1}};
+        #IF {$value > $limit}
+        {
+            #LOCAL {value} {$ark_bar_values[%1]};
+            #LOCAL {limit} {?}
+        };
+        #ELSEIF {($spec[green] < $spec[red] && $value <= $spec[green]) || ($spec[green] > $spec[red] && $value >= $spec[green])}
+        {
+            #LOCAL {tint} {<128>}
+        };
+        #ELSEIF {($spec[green] < $spec[red] && $value >= $spec[red]) || ($spec[green] > $spec[red] && $value <= $spec[red])}
+        {
+            #LOCAL {tint} {<118>}
+        };
+        #ELSE {#LOCAL {tint} {<138>}}
+    };
+    #LOCAL {cell} {};
+    #FORMAT {cell} {%-4s %s%-8s<088>} {$spec[label]:} {$tint} {[$value:$limit]};
+    #RETURN {$cell}
+}
+
+#ALIAS {ark_bar_draw}
+{
+    #IF {$ark_bar_online == 0 || $ark_bar_rows == 0} {#RETURN};
+    #LOCAL {line} {};
+    #LOCAL {column} {0};
+    #LOCAL {row} {};
+    #MATH {row} {-1 - $ark_bar_rows};
+    #LOCAL {key} {};
+    #FOREACH {$ark_bar_order} {key}
+    {
+        #LOCAL {line} {${line}@ark_bar_field{$key}};
+        #MATH {column} {$column + 1};
+        #IF {$column == $ark_bar_columns || "$key" == "form"}
+        {
+            #SHOWME {$line} {$row};
+            #LOCAL {line} {};
+            #LOCAL {column} {0};
+            #MATH {row} {$row + 1}
+        }
+    }
+}
+
+#NOP Mapa zajmuje gorne wiersze. Ostatni wiersz terminala nalezy do edytora polecen.;
+#ALIAS {ark_bar_layout}
+{
+    #IF {$ark_bar_online == 0} {#RETURN};
+    #LOCAL {width} {0};
+    #LOCAL {height} {0};
+    #SCREEN GET COLS width;
+    #SCREEN GET ROWS height;
+    #MATH {ark_bar_columns} {$width / 13};
+    #IF {$ark_bar_columns > 5} {#VARIABLE {ark_bar_columns} {5}};
+    #IF {$ark_bar_columns < 1} {#VARIABLE {ark_bar_columns} {1}};
+    #MATH {ark_bar_rows} {(9 + $ark_bar_columns - 1) / $ark_bar_columns};
+    #IF {$height < $ark_bar_rows + 3} {#VARIABLE {ark_bar_rows} {0}};
+    #LOCAL {top} {0};
+    #IF {$map_ready == 1 && $arkadia_show_map == 1}
+    {
+        #LOCAL {top} {$arkadia_map_rows};
+        #IF {$top > $height - $ark_bar_rows - 3} {#MATH {top} {$height - $ark_bar_rows - 3}};
+        #IF {$top < 2} {#LOCAL {top} {0}}
+    };
+    #SPLIT {$top} {$ark_bar_rows};
+    #IF {$map_ready == 1}
+    {
+        #IF {$top > 0} {#LINE QUIET {#MAP FLAG VTMAP ON}} {#LINE QUIET {#MAP FLAG VTMAP OFF}}
+    }
+}
+
+#EVENT {SCREEN SPLIT} {ark_bar_draw}
+#EVENT {SCREEN RESIZE} {ark_bar_layout}

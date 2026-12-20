@@ -27,6 +27,7 @@
 #VARIABLE {nav_version} {brak}
 #VARIABLE {ark_vehicle_version} {brak}
 #VARIABLE {ark_name_version} {brak}
+#VARIABLE {ark_bar_version} {brak}
 #READ {chodzik.tin}
 #READ {mapper.tin}
 #READ {woz.tin}
@@ -35,12 +36,13 @@
 #READ {imie.tin}
 
 #READ {reklama.tin}
+#READ {stan.tin}
 
 #ALIAS {/wersja}
 {
-    #SHOWME {[Woznica] $ark_version | chodzik $nav_version | pojazd $ark_vehicle_version | imie $ark_name_version}
+    #SHOWME {[Woznica] $ark_version | chodzik $nav_version | pojazd $ark_vehicle_version | imie $ark_name_version | stan $ark_bar_version}
 }
-#IF {"$nav_version" != "$ark_version" || "$ark_vehicle_version" != "$ark_version" || "$ark_name_version" != "$ark_version"}
+#IF {"$nav_version" != "0.4.3" || "$ark_vehicle_version" != "$nav_version" || "$ark_name_version" != "$ark_version" || "$ark_bar_version" != "$ark_version"}
 {
     /wersja;
     #SHOWME {<138>[Woznica] Niezgodne pliki. Sprawdz katalog, rozpakuj cala aktualizacje i uruchom ponownie tt++ run.tin.<088>}
@@ -85,16 +87,12 @@
         #VARIABLE {map_ready} {1};
         #MAP FLAG STATIC ON;
         #MAP FLAG NOFOLLOW ON;
-        #IF {$arkadia_show_map == 1}
-        {
-            #SPLIT {$arkadia_map_rows} {1};
-            #MAP FLAG VTMAP ON
-        };
         #SHOWME {<118>[Mapa] Wczytano $map_loaded_rooms lokacji i $map_loaded_exits polaczen.<088>}
     }
     {
         #SHOWME {<138>[Mapa] Blad plikow mapy lub indeksu. Sprawdz katalog i ponownie uruchom klienta.<088>}
-    }
+    };
+    ark_bar_layout
 }
 
 #ALIAS {arkadia_unlocate}
@@ -114,16 +112,14 @@
         #VARIABLE {arkadia_show_map} {1};
         #IF {$map_ready == 1}
         {
-            #SPLIT {$arkadia_map_rows} {1};
-            #MAP FLAG VTMAP ON;
+            ark_bar_layout;
             #SHOWME {[Mapa] Panel wlaczony.}
         }
     };
     #ELSEIF {"%0" == "off"}
     {
         #VARIABLE {arkadia_show_map} {0};
-        #IF {$map_ready == 1} {#MAP FLAG VTMAP OFF};
-        #UNSPLIT;
+        ark_bar_layout;
         #SHOWME {[Mapa] Panel wylaczony.}
     };
     #ELSE
@@ -170,6 +166,8 @@
 #NOP --- Polaczenie i logowanie ---;
 #EVENT {SESSION CONNECTED}
 {
+    ark_bar_reset;
+    #VARIABLE {ark_bar_online} {1};
     #VARIABLE {login_pending} {0};
     #VARIABLE {generic_gmcp_seen} {0};
     #VARIABLE {room_id} {0};
@@ -218,6 +216,9 @@
 
 #EVENT {SESSION DISCONNECTED}
 {
+    ark_bar_reset;
+    ark_bar_draw;
+    #VARIABLE {ark_bar_online} {0};
     nav_reset;
     ark_clear_motion;
     #VARIABLE {ark_seat} {nieznany};
@@ -240,6 +241,11 @@
     #VARIABLE {login_pending} {0};
     #SHOWME {<118>[Arkadia] Postac zalogowana (Char.Info).<088>};
     ark_name_gmcp;
+    #IF {$ark_bar_requested == 0}
+    {
+        #VARIABLE {ark_bar_requested} {1};
+        #SEND {\xFF\xFA\xC9Char.State\xFF\xF0\}
+    };
     #SEND {\xFF\xFA\xC9Room.Info\xFF\xF0\}
 }
 
@@ -248,6 +254,7 @@
     #VARIABLE {generic_gmcp_seen} {1};
     #FORMAT {gmcp_module} {%l} {%0};
     #IF {"$gmcp_module" == "char.info"} {#VARIABLE {ark_char_data} {%1};arkadia_char_info};
+    #IF {"$gmcp_module" == "char.state"} {#VARIABLE {ark_bar_packet} {%1};ark_bar_update};
     #IF {"$gmcp_module" == "room.info"}
     {
         #VARIABLE {room_data} {%1};
@@ -282,6 +289,14 @@
 #EVENT {IAC SB GMCP Char.Info IAC SE}
 {
     #IF {$generic_gmcp_seen == 0} {#VARIABLE {ark_char_data} {%0};arkadia_char_info}
+}
+#EVENT {IAC SB GMCP char.state IAC SE}
+{
+    #IF {$generic_gmcp_seen == 0} {#VARIABLE {ark_bar_packet} {%0};ark_bar_update}
+}
+#EVENT {IAC SB GMCP Char.State IAC SE}
+{
+    #IF {$generic_gmcp_seen == 0} {#VARIABLE {ark_bar_packet} {%0};ark_bar_update}
 }
 
 #ALIAS {/lokacja}

@@ -8,8 +8,8 @@ Obsługa notatek reklamowych na tablicy
 
 Zamknij TinTin++, rozpakuj archiwum aktualizacji w katalogu z używanym
 `run.tin` i zastąp pliki programu. Z tego samego katalogu uruchom
-`tt++ run.tin`. Polecenie `/wersja` powinno pokazać 0.4.3 dla programu
-oraz modułów chodzika, pojazdu i imienia.
+`tt++ run.tin`. Polecenie `/wersja` pokazuje 0.4.4 dla programu i modułów
+`imie` oraz `stan`, a 0.4.3 dla chodzika i pojazdu.
 
 Aktualizacja zachowuje `run.tin`, `PLIK.tin`, `skroty.tin`, `woz_routes.lua`
 i lokalny plik `imiona.tin`. Pełną paczkę rozpakuj w osobnym katalogu.
@@ -17,6 +17,17 @@ Jeśli nadal widzisz „Trasa juz trwa. Najpierw /stop.”, sprawdź, czy
 własne skrypty nie wczytują starego `chodzik.tin`. Taki komunikat występował
 w 0.3.2. Możesz wyszukać go w katalogu gry poleceniem powłoki
 `grep -rnF --include='*.tin' 'Trasa juz trwa' .`.
+
+## Pasek stanu postaci
+
+Nad wierszem poleceń widać dane z GMCP `Char.State`. Przy szerokości
+od 65 kolumn górny rząd pokazuje `Zme`, `Man`, `Pra`, `Upi` i `HP`,
+a dolny `Prz`, `Pan`, `Pos` i `For`. Na węższym ekranie pola przechodzą
+do kolejnych rzędów. Pasek działa również przy `/mapa off`.
+
+Liczby w nawiasach oznaczają bieżącą wartość i maksimum w skali Mudleta.
+Kondycja (`HP`) mieści się w przedziale 1–7. Znak `?` oznacza brak odczytu
+lub nieznane maksimum. Częściowy pakiet GMCP zmienia tylko przesłane pola.
 
 ## Wznowienie jazdy po zajęciu miejsca
 
