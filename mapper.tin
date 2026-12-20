@@ -230,6 +230,11 @@
         }
     };
     #IF {$map_ready != 1} {#RETURN};
+    #IF {"$nav_phase" == "boarding"}
+    {
+        #IF {$room_new_id > 0} {ark_accept $room_new_id gmcp sync};
+        #RETURN
+    };
     #IF {"$nav_phase" == "settle" || "$nav_phase" == "query"}
     {
         #IF {$room_new_id > 0}

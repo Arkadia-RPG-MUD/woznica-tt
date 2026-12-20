@@ -1,4 +1,4 @@
-#NOP Woznica 0.4.1 - logowanie, GMCP, mapa Arkadii (TinTin++).;
+#NOP Woznica 0.4.2 - logowanie, GMCP, mapa Arkadii (TinTin++).;
 #NOP Uruchamiaj przez run.tin. Dane logowania sa tylko w run.tin.;
 #MESSAGE {VARIABLE} {OFF}
 

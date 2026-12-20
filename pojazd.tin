@@ -1,9 +1,57 @@
 #NOP Pozycja postaci wzgledem pojazdu jest niezalezna od tego, czy woz jedzie.;
 #VARIABLE {ark_seat} {nieznany}
 
+#VARIABLE {nav_board_target} {0}
+#VARIABLE {nav_board_retried} {0}
+
+#NOP Odmowa musi dotyczyc polecenia jazdy z aktywnego automatu.;
+#ACTION {^{[ >]*Zanim wydasz rozkaz wyruszenia, lepiej (?:usiadz|usiądź) (?:w|na) (?:[^.!?]+ )?(?:bryczce|wozie)[.!]? *}$}
+{
+    ark_board_required
+}
+
+#ALIAS {ark_board_required}
+{
+    #IF {"$nav_mode" != "woz" || "$nav_phase" != "moving" || $nav_plan_target < 1} {#RETURN};
+    #VARIABLE {ark_seat} {poza};
+    #IF {$nav_board_retried == 1}
+    {
+        nav_reset;
+        #SHOWME {<138>[Woz] Ponowna odmowa wyjazdu. Sprawdz pojazd i wpisz /dalej.<088>};
+        #RETURN
+    };
+    #NOP Usun timery poprzedniego odcinka. Nav_reset zachowuje cel trasy.;
+    nav_reset;
+    ark_clear_motion;
+    #VARIABLE {nav_mode} {woz};
+    #VARIABLE {nav_phase} {boarding};
+    #VARIABLE {nav_board_target} {$nav_plan_target};
+    #DELAY {nav_board_timer} {ark_board_timeout} {$nav_timeout_seconds};
+    #SHOWME {[Woz] Czekam na potwierdzenie zajecia miejsca. Cel $nav_board_target.};
+    #SEND {usiadz w bryczce};
+    #SEND {usiadz na wozie}
+}
+
+#ALIAS {ark_board_timeout}
+{
+    #IF {"$nav_mode" == "woz" && "$nav_phase" == "boarding"}
+    {
+        nav_reset;
+        #SHOWME {<138>[Woz] Brak potwierdzenia siadania. Jazda wstrzymana. Po zajeciu miejsca wpisz /dalej.<088>}
+    }
+}
+
 #ALIAS {ark_board}
 {
-    #VARIABLE {ark_seat} {%1}
+    #VARIABLE {ark_seat} {%1};
+    #IF {"$nav_mode" != "woz" || "$nav_phase" != "boarding" || $nav_board_target < 1} {#RETURN};
+    #UNTICKER {nav_board_timer};
+    #NOP Zuzyj oczekiwanie przed ponowieniem. Drugi komunikat siadania nie uruchomi trasy.;
+    #VARIABLE {nav_phase} {seated};
+    #VARIABLE {ark_retry_destination} {$nav_board_target};
+    #SHOWME {[Woz] Potwierdzono zajecie miejsca. Wznawiam /woz $ark_retry_destination.};
+    /woz $ark_retry_destination;
+    #IF {"$nav_mode" == "woz"} {#VARIABLE {nav_board_retried} {1}}
 }
 
 #ALIAS {ark_dismount}
@@ -54,6 +102,7 @@
 
 #ALIAS {ark_seat_status}
 {
+    #IF {"$nav_phase" == "boarding"} {#SHOWME {[Woz] Trwa oczekiwanie na potwierdzenie siadania.}};
     #IF {"$ark_seat" == "bryczka"} {#SHOWME {[Woz] Siedzisz w bryczce.}};
     #ELSEIF {"$ark_seat" == "woz"} {#SHOWME {[Woz] Siedzisz na wozie.}};
     #ELSEIF {"$ark_seat" == "poza"} {#SHOWME {[Woz] Jestes poza pojazdem.}};

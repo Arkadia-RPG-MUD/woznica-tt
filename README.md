@@ -1,10 +1,25 @@
-# Woźnica 0.4.1 dla TinTin++
+# Woźnica 0.4.2 dla TinTin++
 
-## Aktualizacja z wersji 0.4.0
+## Aktualizacja z wersji 0.4.1
 
-Zamknij klienta, rozpakuj aktualizację do katalogu wersji 0.4.0 i zastąp
+Zamknij klienta, rozpakuj aktualizację do katalogu wersji 0.4.1 i zastąp
 pliki programu. Archiwum aktualizacji nie zawiera `run.tin`, `PLIK.tin`,
 `skroty.tin` ani `woz_routes.lua`. Uruchom program przez `tt++ run.tin`.
+
+## Automatyczne siadanie przy odmowie wyjazdu
+
+Jeżeli po `/woz noviw` gra poprosi o zajęcie miejsca, skrypt wstrzyma
+jazdę i wyśle po kolei `usiadz w bryczce` i `usiadz na wozie`. Dopiero
+potwierdzenie `Siadasz w ... bryczce.` lub `Siadasz na ... wozie.` uruchomi
+ponownie `/woz` do zapamiętanego ID. Dla skrótu `noviw` jest to 836.
+Program odświeży pozycję przez GMCP i obliczy trasę od bieżącej lokacji.
+
+Podwójne potwierdzenie nie powtarza wyjazdu. Przy braku potwierdzenia
+przez `nav_timeout_seconds` (domyślnie 10 s) lub ponownej odmowie przed
+ruszeniem automat rezygnuje z dalszych prób. Po sprawdzeniu pojazdu
+użyj `/dalej`. Polecenia `/stop` i `/woz_stop`, zsiadanie, rozłączenie
+i rozpoczęcie nowej trasy anulują oczekujące wznowienie. Samo siadanie
+poza oczekiwaniem nie uruchamia jazdy.
 
 ## Gdzie został wóz?
 
@@ -107,7 +122,7 @@ wznowieniem, szczególnie po nierozpoznanej blokadzie lub teleportacji.
 
 ## Wóz i rozstaje
 
-Wsiądź do pojazdu przed uruchomieniem `/woz`. Program wyznacza trasę
+Polecenie `/woz` działa również przed zajęciem miejsca. Program wyznacza trasę
 wyłącznie po skierowanych połączeniach z `woz_routes.lua`. Używa polecenia
 `jedz na KIERUNEK`. Między rozstajami pojazd jedzie sam.
 
@@ -180,6 +195,6 @@ W katalogu z plikami projektu wykonaj `npm ci`, potem
 Przy porównaniu wykorzystano skrypty Arkadii z katalogu arkadia-master,
 w szczególności mapper/map.lua, mapper/core.lua, mapper/walker.lua,
 mapper/walk_cmd.lua, mapper.lua i trigger jedziesz-wozem w Arkadia.xml.
-W wersji 0.4.1 sprawdzono offline w TinTin++ 2.02.20 rozpoznawanie obu
-pojazdów oraz dodawanie, aktualizowanie i ponowne wczytywanie skrótu. Zachowanie przy rzeczywistych opóźnieniach serwera
-i innych wariantach komunikatów wymaga potwierdzenia w grze.
+W wersji 0.4.2 sprawdzono offline w TinTin++ 2.02.20 reakcję na odmowę
+wyjazdu dla trasy 3146 → 836, oba potwierdzenia siadania, ponowną odmowę,
+podwójne potwierdzenie i anulowanie przez /stop. Nie łączono się z serwerem gry.

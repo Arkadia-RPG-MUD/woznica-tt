@@ -1,4 +1,4 @@
-#NOP --- Chodzik pieszy i wozowy 0.4.1 ---;
+#NOP --- Chodzik pieszy i wozowy 0.4.2 ---;
 #MESSAGE {TICKER} {OFF}
 #MESSAGE {DELAY} {OFF}
 #VARIABLE {nav_mode} {idle}
@@ -23,6 +23,9 @@
 
 #ALIAS {nav_reset}
 {
+    #UNTICKER {nav_board_timer};
+    #VARIABLE {nav_board_target} {0};
+    #VARIABLE {nav_board_retried} {0};
     #UNTICKER {nav_next_timer};
     #UNTICKER {nav_timeout_timer};
     #UNTICKER {nav_junction_timer};
@@ -232,7 +235,7 @@
     };
     #IF {"$nav_mode" == "woz" || $ark_driving == 1 || "$nav_request_mode" == "woz"}
     {
-        #SEND {stop};
+        #IF {"$nav_phase" != "seated"} {#SEND {stop}};
         #VARIABLE {nav_wait_old} {1}
     };
     nav_reset;

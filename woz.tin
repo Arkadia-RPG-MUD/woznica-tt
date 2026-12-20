@@ -20,6 +20,7 @@
 
 #ALIAS {nav_woz_arrival}
 {
+    #VARIABLE {nav_board_retried} {0};
     #VARIABLE {nav_retried} {0};
     #VARIABLE {nav_probe} {0};
     #UNTICKER {nav_recovery_timer};
@@ -136,6 +137,7 @@
 }
 #ALIAS {ark_woz_text}
 {
+    #IF {"$nav_phase" == "boarding"} {#RETURN};
     #IF {"$ark_seat" == "poza" && "$nav_mode" == "idle" && $ark_driving == 0} {#RETURN};
     #IF {$room_id == 0 || $map_ready != 1 || !&{ark_directions[%1]}} {#RETURN};
     #VARIABLE {ark_vehicle_dir} {$ark_directions[%1]};
