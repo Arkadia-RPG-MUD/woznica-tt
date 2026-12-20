@@ -45,7 +45,10 @@
 
 #ALIAS {nav_stop}
 {
-    #IF {"$nav_mode" == "woz" || $ark_driving == 1} {#SEND {stop}};
+    #IF {("$nav_mode" == "woz" && "$nav_phase" != "boarding") || $ark_driving == 1}
+    {
+        #SEND {zatrzymaj woz}
+    };
     nav_reset
 }
 
@@ -400,13 +403,29 @@
 #ALIAS {/wolniej} {nav_change_walk_pace 1.250000}
 #ALIAS {/szybciej} {nav_change_walk_pace 0.750000}
 
-#ALIAS {stop} {/stop}
-#ALIAS {/stop}
+#ALIAS {^stop$} {/stop}
+#ALIAS {^/stop$}
 {
-    #IF {"$nav_mode" == "woz" && $ark_driving == 1} {#SEND {zatrzymaj woz}};
-
-    nav_stop;
-    #SHOWME {[Chodzik] Zatrzymano.}
+    #IF {("$nav_mode" == "woz" && "$nav_phase" != "boarding") || $ark_driving == 1}
+    {
+        nav_stop;
+        #SHOWME {[Woz] Zatrzymano woz.}
+    };
+    #ELSEIF {"$nav_mode" == "woz"}
+    {
+        nav_reset;
+        #SHOWME {[Woz] Anulowano oczekiwanie na zajecie miejsca.}
+    };
+    #ELSEIF {"$nav_mode" == "idz"}
+    {
+        nav_reset;
+        #SHOWME {[Idz] Zatrzymano chodzik pieszy.}
+    };
+    #ELSE
+    {
+        nav_reset;
+        #SHOWME {[Chodzik] Zaden tryb nie jest aktywny.}
+    }
 }
 #ALIAS {/idz_stop} {/stop}
 #ALIAS {/woz_stop}
