@@ -1,0 +1,62 @@
+#NOP Pozycja postaci wzgledem pojazdu jest niezalezna od tego, czy woz jedzie.;
+#VARIABLE {ark_seat} {nieznany}
+
+#ALIAS {ark_board}
+{
+    #VARIABLE {ark_seat} {%1}
+}
+
+#ALIAS {ark_dismount}
+{
+    #VARIABLE {ark_seat} {poza};
+    #IF {"$nav_mode" == "woz"} {nav_reset};
+    #VARIABLE {ark_driving} {0};
+    #VARIABLE {ark_pair} {none};
+    #UNTICKER {ark_pair_timer};
+    #NOP Zapisz pozycje z chwili zsiadania. Nie czekaj na pakiet z kolejnej lokacji.;
+    #IF {$map_ready != 1 || $room_id <= 0 || "$room_state" == "ostatnia_znana"}
+    {
+        #SHOWME {<138>[Woz] Brak pewnej lokacji przy zsiadaniu. Skrot woz bez zmian.<088>};
+        #RETURN
+    };
+    #VARIABLE {ark_parked_id} {0};
+    #MAP GET ROOMVNUM ark_parked_id;
+    #IF {$ark_parked_id != $room_id}
+    {
+        #SHOWME {<138>[Woz] Pozycja na mapie jest niespojna. Skrot woz bez zmian.<088>};
+        #RETURN
+    };
+    #IF {&{nav_shortcuts[woz][id]}}
+    {
+        #IF {$nav_shortcuts[woz][id] == $ark_parked_id}
+        {
+            #SHOWME {[Woz] Skrot woz nadal wskazuje ID $ark_parked_id.};
+            #RETURN
+        }
+    };
+    #CLASS {nav_shortcuts} OPEN;
+    #IF {&{nav_shortcuts[woz][desc]}}
+    {
+        #VARIABLE {nav_shortcuts[woz][id]} {$ark_parked_id}
+    }
+    {
+        #VARIABLE {nav_shortcuts[woz]} {{id}{$ark_parked_id}{desc}{GPS Woz}}
+    };
+    #CLASS {nav_shortcuts} CLOSE;
+    nav_save_shortcuts;
+    #SHOWME {<118>[Woz] Zapisano skrot woz -> $ark_parked_id ($room_state). Powrot: /idz woz.<088>}
+}
+
+#NOP Tylko komunikaty o wlasnej postaci. Akceptuj rowniez pojazd bez przymiotnikow.;
+#ACTION {^{[ >]*Siadasz (?:w|na) (?:[^.!?]+ )?bryczce[.!]? *}$} {ark_board bryczka}
+#ACTION {^{[ >]*Siadasz (?:w|na) (?:[^.!?]+ )?wozie[.!]? *}$} {ark_board woz}
+#ACTION {^{[ >]*(?:Zsiadasz|Wstajesz) z (?:[^.!?]+ )?(?:wozu|bryczki)[.!]? *}$} {ark_dismount}
+
+#ALIAS {ark_seat_status}
+{
+    #IF {"$ark_seat" == "bryczka"} {#SHOWME {[Woz] Siedzisz w bryczce.}};
+    #ELSEIF {"$ark_seat" == "woz"} {#SHOWME {[Woz] Siedzisz na wozie.}};
+    #ELSEIF {"$ark_seat" == "poza"} {#SHOWME {[Woz] Jestes poza pojazdem.}};
+    #ELSE {#SHOWME {[Woz] Brak informacji o zajeciu miejsca.}};
+    #IF {&{nav_shortcuts[woz][id]}} {#SHOWME {[Woz] Skrot woz -> $nav_shortcuts[woz][id].}}
+}

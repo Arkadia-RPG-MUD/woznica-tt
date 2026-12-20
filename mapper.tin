@@ -1,0 +1,325 @@
+#NOP Mapper 0.4.0 - wspolna obsluga ruchu recznego, pieszego i wozu.;
+#VARIABLE {ark_movement_ready} {0}
+#VARIABLE {ark_manual_pending} {0}
+#VARIABLE {ark_driving} {0}
+#VARIABLE {ark_pair} {none}
+#VARIABLE {ark_pair_dir} {-}
+#VARIABLE {ark_pair_room} {0}
+#VARIABLE {ark_last_move} {-}
+#VARIABLE {ark_refresh} {0}
+#IF {&{ark_pair_window} == 0} {#VARIABLE {ark_pair_window} {0.65}}
+#READ {arkadia-ruch.tin}
+
+#ALIAS {ark_clear_motion}
+{
+    #UNTICKER {ark_pair_timer};
+    #UNTICKER {ark_manual_timer};
+    #UNTICKER {ark_refresh_timer};
+    #VARIABLE {ark_pair} {none};
+    #VARIABLE {ark_manual_pending} {0};
+    #VARIABLE {ark_driving} {0};
+    #VARIABLE {ark_refresh} {0}
+}
+
+#ALIAS {ark_query_room}
+{
+    #SEND {\xFF\xFA\xC9Room.Info\xFF\xF0\}
+}
+
+#NOP Dla tej samej zmiany lokacji tekst wozu i GMCP moga przyjsc w dowolnej kolejnosci.;
+#ALIAS {ark_remember_pair}
+{
+    #VARIABLE {ark_pair} {%1};
+    #VARIABLE {ark_pair_dir} {%2};
+    #VARIABLE {ark_pair_room} {%3};
+    #UNTICKER {ark_pair_timer};
+    #DELAY {ark_pair_timer} {#VARIABLE {ark_pair} {none}} {$ark_pair_window}
+}
+
+#NOP Jedyny punkt aktualizacji pozycji. Ostatni argument to sync, foot lub wagon.;
+#ALIAS {ark_accept}
+{
+    #VARIABLE {ark_new} {%1};
+    #VARIABLE {ark_source} {%2};
+    #VARIABLE {ark_kind} {%3};
+    #VARIABLE {ark_previous} {$room_id};
+    #IF {$map_ready != 1 || $ark_new < 1} {#RETURN};
+    #IF {$ark_new != $room_id}
+    {
+        #VARIABLE {ark_actual} {0};
+        #MAP GOTO {$ark_new};
+        #MAP GET ROOMVNUM ark_actual;
+        #IF {$ark_actual != $ark_new}
+        {
+            #IF {"$nav_mode" != "idle"} {nav_abort Brak lokacji na mapie};
+            #SHOWME {[Mapa] Nie znaleziono ID $ark_new.};
+            #RETURN
+        };
+        #VARIABLE {room_id} {$ark_new};
+        #MAP GET ROOMID room_internal
+    };
+    #VARIABLE {room_state} {$ark_source};
+    #IF {"$ark_source" == "gmcp"} {#VARIABLE {room_hash} {$room_new_hash}} {#VARIABLE {room_hash} {brak}};
+    #IF {$ark_previous == $room_id} {#RETURN};
+    #SHOWME {<118>[Mapa] ID: $room_id | $room_internal | $room_state<088>};
+    #IF {"$ark_kind" == "sync" || $ark_previous == 0} {#RETURN};
+    #IF {"$nav_mode" != "idle"} {nav_arrival};
+    ark_after_move $ark_kind
+}
+
+#NOP Nazwy kierunkow i wyjscia specjalne sa pobierane z indeksu i z natywnej mapy.;
+#ALIAS {ark_resolve}
+{
+    #VARIABLE {ark_from} {$room_id};
+    #VARIABLE {ark_dest} {0};
+    #VARIABLE {ark_blocked} {0};
+    #FORMAT {ark_key} {%l} {%0};
+    #IF {&{ark_directions[$ark_key]}} {#VARIABLE {ark_key} {$ark_directions[$ark_key]}};
+    #IF {$ark_from <= 0 || $map_ready != 1} {#RETURN};
+    #IF {&{ark_block[$ark_from][$ark_key]}}
+    {
+        #VARIABLE {ark_blocked} {1};
+        #RETURN
+    };
+    #IF {&{ark_moves[$ark_from][$ark_key][to]}}
+    {
+        #VARIABLE {ark_dest} {$ark_moves[$ark_from][$ark_key][to]};
+        #RETURN
+    };
+    #MAP GET ROOMEXITS {ark_available} {$ark_from};
+    #IF {&{ark_available[$ark_key]}} {#VARIABLE {ark_dest} {$ark_available[$ark_key]}}
+}
+
+#NOP Tylko komendy gry. Bez wykonywania kodu Lua z mapy.;
+#ALIAS {ark_walk_send}
+{
+    #IF {&{ark_block[$ark_from][$ark_key]}}
+    {
+        #IF {"$nav_mode" == "idz"} {nav_abort Zablokowane przejscie};
+        #RETURN
+    };
+    #IF {&{ark_moves[$ark_from][$ark_key][to]}}
+    {
+        #IF {$ark_moves[$ark_from][$ark_key][to] != $ark_dest}
+        {
+            #IF {"$nav_mode" == "idz"} {nav_abort Niezgodny cel przypisania kierunku};
+            #RETURN
+        };
+        #FOREACH {$ark_moves[$ark_from][$ark_key][seq][]} {ark_command}
+        {
+            #SEND {$ark_command}
+        };
+        #RETURN
+    };
+    #SEND {$ark_key}
+}
+
+#NOP Postep jak w Mudlecie - znany ruch reczny od razu przesuwa mape, blad go cofa.;
+#ALIAS {ark_manual}
+{
+    #FORMAT {ark_input} {%l} {%1};
+    ark_resolve $ark_input;
+    #IF {$ark_blocked == 1}
+    {
+        #SHOWME {<138>[Mapa] Przejscie zablokowane lub ostrzezenie w mapie. Sprawdz /wyjscia.<088>};
+        #RETURN
+    };
+    #IF {$ark_dest == 0 && !&{ark_bits[$ark_key]}}
+    {
+        #SEND {$ark_input};
+        #RETURN
+    };
+    #IF {"$nav_mode" != "idle" || $ark_driving == 1} {nav_stop};
+    ark_clear_motion;
+    #IF {$ark_dest == 0}
+    {
+        #SEND {$ark_key};
+        #IF {$room_id > 0} {#VARIABLE {room_state} {ostatnia_znana}};
+        #RETURN
+    };
+    #VARIABLE {ark_manual_from} {$ark_from};
+    #VARIABLE {ark_manual_pending} {$ark_dest};
+    #VARIABLE {ark_last_move} {$ark_key};
+    ark_walk_send;
+    ark_accept $ark_dest sledzona foot;
+    #DELAY {ark_manual_timer} {#VARIABLE {ark_manual_pending} {0}} {2.0}
+}
+
+#ALIAS {ark_blocked_walk}
+{
+    #IF {"$nav_mode" == "idz" && "$nav_phase" == "moving"}
+    {
+        nav_abort Ruch zablokowany;
+        #RETURN
+    };
+    #IF {$ark_manual_pending > 0 && $room_id == $ark_manual_pending}
+    {
+        #VARIABLE {ark_manual_pending} {0};
+        #UNTICKER {ark_manual_timer};
+        ark_accept $ark_manual_from cofniecie sync;
+        #SHOWME {[Mapa] Cofnieto nieudany ruch.}
+    }
+}
+#ACTION {^{[ >]*(?:Nie mozesz isc |Nie ma tu zadnego wyjscia|Nie mozesz sie tam udac|Nie mozesz tam przejsc|Nie widzisz tu takiego wyjscia|Nie ma takiego wyjscia|Nie mozesz tedy przejsc|Nie mozesz pojsc |Nie ma tu takiego wyjscia|Nie mozesz sie tam dostac|Droge zagradza ci |Drzwi sa zamkniete|Brama jest zamknieta)}} {ark_blocked_walk}
+
+#ALIAS {/wyjscia}
+{
+    #IF {$room_id <= 0} {#SHOWME {[Mapa] Brak ustalonej lokacji.};#RETURN};
+    #MAP GET ROOMEXITS {ark_list} {$room_id};
+    #SHOWME {[Mapa] Wyjscia lokacji $room_id};
+    #FOREACH {*ark_list[]} {ark_k}
+    {
+        #IF {!&{ark_moves[$room_id][$ark_k][to]}}
+        {
+            #IF {&{ark_block[$room_id][$ark_k]}} {#SHOWME {$ark_k - blokada}} {#SHOWME {$ark_k -> $ark_list[$ark_k]}}
+        }
+    };
+    #IF {&{ark_moves[$room_id]}}
+    {
+        #FOREACH {*ark_moves[$room_id][]} {ark_k}
+        {
+            #SHOWME {$ark_k -> $ark_moves[$room_id][$ark_k][to] | $ark_moves[$room_id][$ark_k][seq][]}
+        }
+    }
+}
+#ALIAS {/wyjscie}
+{
+    #IF {"%0" == ""} {/wyjscia;#RETURN};
+    #REGEX {%0} {^{[a-zA-Z0-9ąćęłńóśźżĄĆĘŁŃÓŚŹŻ -]+}$}
+    {
+        ark_resolve %0;
+        #IF {$ark_dest > 0 && $ark_blocked == 0}
+        {
+            ark_manual {%0}
+        }
+        {
+            #SHOWME {[Mapa] Brak dostepnego wyjscia. Sprawdz /wyjscia.}
+        }
+    }
+}
+
+#ALIAS {ark_exit_mask}
+{
+    #VARIABLE {ark_mask} {0};
+    #IF {&{room_data[exits]}}
+    {
+        #FOREACH {$room_data[exits][]} {ark_exit}
+        {
+            #IF {&{ark_directions[$ark_exit]}}
+            {
+                #VARIABLE {ark_dir} {$ark_directions[$ark_exit]};
+                #MATH {ark_mask} {$ark_mask | $ark_bits[$ark_dir]}
+            }
+        }
+    }
+}
+
+#NOP Odczyt GMCP ma pierwszenstwo. Ze wspolrzednych rysunku nie wyliczamy hasha.;
+#ALIAS {arkadia_room_info}
+{
+    #VARIABLE {room_new_id} {0};
+    #VARIABLE {room_new_hash} {brak};
+    #IF {&{room_data[map][x]} && &{room_data[map][y]} && &{room_data[map][name]}}
+    {
+        #VARIABLE {room_z} {0};
+        #IF {&{room_data[map][z]}} {#VARIABLE {room_z} {$room_data[map][z]}};
+        #VARIABLE {room_new_hash} {${room_data[map][x]}:${room_data[map][y]}:${room_z}:${room_data[map][name]}};
+        #IF {$map_ready == 1 && &{arkadia_lookup[$room_new_hash]}}
+        {
+            #VARIABLE {room_new_id} {$arkadia_lookup[$room_new_hash]}
+        }
+    };
+    #IF {$map_ready != 1} {#RETURN};
+    #IF {"$nav_phase" == "settle" || "$nav_phase" == "query"}
+    {
+        #IF {$room_new_id > 0}
+        {
+            ark_accept $room_new_id gmcp sync;
+            #VARIABLE {nav_sync_exact} {1}
+        };
+        #ELSEIF {"$nav_phase" == "settle" && $nav_track_unhashed == 1 && $nav_old_expected > 0 && &{room_data[exits]}}
+        {
+            ark_exit_mask;
+            #IF {$ark_mask > 0 && $ark_mask == $nav_old_mask}
+            {
+                ark_accept $nav_old_expected sledzona sync
+            }
+        };
+        #VARIABLE {nav_old_expected} {0};
+        #IF {"$nav_phase" == "query"} {nav_sync_finish};
+        #RETURN
+    };
+    #IF {$ark_refresh == 1}
+    {
+        #VARIABLE {ark_refresh} {0};
+        #UNTICKER {ark_refresh_timer};
+        #IF {$room_new_id > 0} {ark_accept $room_new_id gmcp sync} {#SHOWME {[Mapa] GMCP bez ID. Zachowano $room_id.}};
+        #RETURN
+    };
+    #IF {"$ark_pair" == "text" && $room_id == $ark_pair_room && ($room_new_id == 0 || $room_new_id == $room_id)}
+    {
+        #VARIABLE {ark_pair} {none};
+        #IF {$room_new_id > 0} {ark_accept $room_new_id gmcp sync};
+        #RETURN
+    };
+    #IF {$ark_manual_pending > 0}
+    {
+        #VARIABLE {ark_manual_pending} {0};
+        #UNTICKER {ark_manual_timer};
+        #IF {$room_new_id > 0} {ark_accept $room_new_id gmcp sync};
+        #RETURN
+    };
+    #IF {$room_new_id > 0 && $room_new_id == $room_id}
+    {
+        ark_accept $room_new_id gmcp sync;
+        #RETURN
+    };
+    #VARIABLE {ark_packet_kind} {foot};
+    #IF {"$nav_mode" == "woz" || $ark_driving == 1} {#VARIABLE {ark_packet_kind} {wagon}};
+    #IF {$room_new_id > 0}
+    {
+        #IF {"$ark_packet_kind" == "wagon"}
+        {
+            #VARIABLE {ark_pair_expected} {-};
+            #IF {"$nav_mode" == "woz" && $nav_index <= $nav_plan_n}
+            {
+                #VARIABLE {ark_pair_expected} {$nav_steps[$nav_index][cmd]}
+            };
+            ark_remember_pair gmcp $ark_pair_expected $room_new_id
+        };
+        #IF {"$nav_mode" == "idle" && $ark_driving == 0} {#VARIABLE {ark_packet_kind} {sync}};
+        ark_accept $room_new_id gmcp $ark_packet_kind;
+        #RETURN
+    };
+    #IF {"$nav_mode" != "idle" && "$nav_phase" == "moving" && $nav_probe == 0}
+    {
+        #IF {$nav_track_unhashed == 0} {nav_abort Brak potwierdzenia GMCP;#RETURN};
+        #IF {!&{room_data[exits]} && "$room_new_hash" == "brak"} {#RETURN};
+        ark_exit_mask;
+        #VARIABLE {ark_expected_mask} {$nav_steps[$nav_index][mask]};
+        #IF {$ark_mask > 0 && $ark_expected_mask > 0 && ($ark_mask & $ark_expected_mask) == 0}
+        {
+            nav_abort Wyjscia lokacji nie pasuja do trasy;
+            #VARIABLE {room_state} {ostatnia_znana};
+            #RETURN
+        };
+        #VARIABLE {ark_next} {$nav_steps[$nav_index][to]};
+        #IF {"$nav_mode" == "woz"}
+        {
+            ark_remember_pair gmcp $nav_steps[$nav_index][cmd] $ark_next
+        };
+        ark_accept $ark_next sledzona $ark_packet_kind;
+        #RETURN
+    };
+    #IF {$room_id == 0}
+    {
+        #VARIABLE {room_state} {brak_gmcp};
+        #VARIABLE {room_hash} {$room_new_hash};
+        #SHOWME {[Mapa] Brak ID. Uzyj /mapa_id ID, jezeli znasz pozycje.}
+    };
+    #ELSEIF {"$nav_mode" == "idle" && "$room_state" == "gmcp"}
+    {
+        #VARIABLE {room_state} {ostatnia_znana};
+        #VARIABLE {room_hash} {brak}
+    }
+}

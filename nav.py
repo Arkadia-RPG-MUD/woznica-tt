@@ -19,6 +19,12 @@ EDGE = re.compile(r'^        (\w+) = "(i[0-9a-f]+)",?\s*$', re.M)
 def load_map():
     rooms, graph, ids, masks = {}, {}, {}, {}
     rid = None
+    blocked = set()
+    with (ROOT / "arkadia-ruch.tin").open(encoding="utf-8") as file:
+        for line in file:
+            hit = re.match(r"^#VARIABLE \{ark_(?:block|skip)\[([0-9]+)\]\[([^\]]+)\]", line)
+            if hit:
+                blocked.add((int(hit[1]), hit[2]))
     with (ROOT / "arkadia.map").open(encoding="utf-8") as f:
         for line in f:
             if line.startswith("R "):
@@ -30,8 +36,8 @@ def load_map():
                 graph[rid], masks[rid] = [], 0
             elif line.startswith("E ") and rid is not None:
                 to, name, cmd, _, flags, _, weight, _, _ = FIELD.findall(line)
-                masks[rid] |= BITS.get(name, 0)
-                if not int(flags) & 2 and SAFE_CMD.fullmatch(cmd):
+                masks[rid] |= BITS.get(DIR.get(name, name), 0)
+                if not int(flags) & 2 and SAFE_CMD.fullmatch(cmd) and (rid, name) not in blocked:
                     graph[rid].append((int(to), cmd, float(weight)))
     return rooms, graph, ids, masks
 
@@ -129,11 +135,12 @@ def main():
         # Na rozgalezieniach i rozdrozu logicznym wymuszamy postoj.
         outgoing = graph.get(v, ())
         simple_road = len(outgoing) == 2 and any(dest == previous for dest, _, _ in outgoing)
-        stop = wagon and (v in force or i == len(steps) or len(outgoing) > 2 or
-                          (i < len(steps) and steps[i][1] != cmd and not simple_road))
+        stop = wagon and v in force
+        cross = wagon and (len(outgoing) > 2 or
+                           (i < len(steps) and steps[i][1] != cmd and not simple_road))
         previous = v
-        print("#VARIABLE {nav_steps[%d]} {{to}{%d}{cmd}{%s}{mask}{%d}{stop}{%d}}" %
-              (i, v, cmd, masks[v], int(stop)))
+        print("#VARIABLE {nav_steps[%d]} {{to}{%d}{cmd}{%s}{mask}{%d}{stop}{%d}{cross}{%d}}" %
+              (i, v, cmd, masks[v], int(stop), int(cross)))
     print("#VARIABLE {nav_plan_ok} {1}")
 
 

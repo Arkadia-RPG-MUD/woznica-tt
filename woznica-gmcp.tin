@@ -1,4 +1,4 @@
-#NOP Woznica 0.3.2 - logowanie, GMCP, mapa Arkadii (TinTin++).;
+#NOP Woznica 0.4.1 - logowanie, GMCP, mapa Arkadii (TinTin++).;
 #NOP Uruchamiaj przez run.tin. Dane logowania sa tylko w run.tin.;
 #MESSAGE {VARIABLE} {OFF}
 
@@ -24,6 +24,10 @@
 #VARIABLE {room_raw} {brak danych}
 
 #READ {chodzik.tin}
+#READ {mapper.tin}
+#READ {woz.tin}
+#READ {pojazd.tin}
+#READ {post-walk.tin}
 
 #NOP --- Mapa ---;
 #ALIAS {arkadia_load_map}
@@ -119,7 +123,8 @@
 
 #ALIAS {/mapa_id %1}
 {
-    #IF {"$nav_mode" != "idle"} {nav_abort Reczna lokalizacja};
+    #IF {"$nav_mode" != "idle" || $ark_driving == 1} {nav_abort Reczna lokalizacja};
+    ark_clear_motion;
     #IF {$map_ready == 1}
     {
         #REGEX {%1} {^{[1-9][0-9]*}$}
@@ -156,6 +161,9 @@
     #VARIABLE {room_state} {start};
     #VARIABLE {room_raw} {brak danych};
     nav_reset;
+    ark_clear_motion;
+    #VARIABLE {ark_seat} {nieznany};
+    #VARIABLE {rek_enabled} {0};
     arkadia_load_map;
     nav_load_shortcuts;
     #SHOWME {<118>[Arkadia] Polaczono z serwerem.<088>};
@@ -193,6 +201,9 @@
 #EVENT {SESSION DISCONNECTED}
 {
     nav_reset;
+    ark_clear_motion;
+    #VARIABLE {ark_seat} {nieznany};
+    #VARIABLE {rek_enabled} {0};
     #VARIABLE {room_id} {0};
     #VARIABLE {room_state} {rozlaczono}
 }
@@ -210,68 +221,6 @@
     #VARIABLE {login_pending} {0};
     #SHOWME {<118>[Arkadia] Postac zalogowana (Char.Info).<088>};
     #SEND {\xFF\xFA\xC9Room.Info\xFF\xF0\}
-}
-
-#ALIAS {arkadia_room_info}
-{
-    #VARIABLE {room_new_id} {0};
-    #VARIABLE {room_new_hash} {brak};
-    #IF {&{room_data[map][x]} && &{room_data[map][y]} && &{room_data[map][name]}}
-    {
-        #VARIABLE {room_z} {0};
-        #IF {&{room_data[map][z]}} {#VARIABLE {room_z} {$room_data[map][z]}};
-        #VARIABLE {room_new_hash} {${room_data[map][x]}:${room_data[map][y]}:${room_z}:${room_data[map][name]}};
-        #IF {$map_ready == 1 && &{arkadia_lookup[$room_new_hash]}}
-        {
-            #VARIABLE {room_new_id} {$arkadia_lookup[$room_new_hash]}
-        }
-    };
-    #VARIABLE {nav_previous_room} {$room_id};
-    nav_room_packet;
-    #IF {$room_new_id > 0}
-    {
-        #IF {$room_new_id != $room_id || "$room_state" != "gmcp"}
-        {
-            #MAP GOTO {$room_new_id};
-            #MAP GET ROOMVNUM confirmed_vnum;
-            #IF {$confirmed_vnum == $room_new_id}
-            {
-                #VARIABLE {room_id} {$confirmed_vnum};
-                #MAP GET ROOMID room_internal;
-                #IF {$nav_inferred == 1}
-                {
-                    #VARIABLE {room_state} {sledzona};
-                    #SHOWME {<118>[Trasa] ID: $room_id | internal_id: $room_internal | sledzona po wyjsciach<088>}
-                }
-                {
-                    #VARIABLE {room_state} {gmcp};
-                    #SHOWME {<118>[GMCP] ID: $room_id | internal_id: $room_internal | $room_new_hash<088>}
-                }
-            }
-            {
-                nav_abort Brak lokacji w mapie;
-                arkadia_unlocate
-            }
-        };
-        #VARIABLE {room_hash} {$room_new_hash};
-        #IF {"$nav_mode" != "idle" && "$nav_phase" == "moving" && $room_id != $nav_previous_room && $room_id == $nav_steps[$nav_index][to]}
-        {
-            nav_reached_step
-        }
-    }
-    {
-        arkadia_unlocate;
-        #VARIABLE {room_hash} {$room_new_hash};
-        #IF {"$room_new_hash" == "brak"}
-        {
-            #VARIABLE {room_state} {brak_gmcp};
-            #SHOWME {<138>[GMCP] Brak wspolrzednych. Pozycja nieznana.<088>}
-        }
-        {
-            #VARIABLE {room_state} {brak_hash};
-            #SHOWME {<138>[GMCP] Brak dopasowania w indeksie: $room_new_hash<088>}
-        }
-    }
 }
 
 #EVENT {IAC SB GMCP}
@@ -328,7 +277,10 @@
 #ALIAS {/odswiez}
 {
     #IF {"$nav_mode" != "idle"} {nav_abort Reczne odswiezenie};
-    #SEND {\xFF\xFA\xC9Room.Info\xFF\xF0\}
+    #VARIABLE {ark_refresh} {1};
+    #UNTICKER {ark_refresh_timer};
+    #DELAY {ark_refresh_timer} {#VARIABLE {ark_refresh} {0}} {$nav_sync_timeout};
+    ark_query_room
 }
 
 #IF {&{arkadia_name} && &{arkadia_password} && &{arkadia_auto_password}}

@@ -1,4 +1,12 @@
 {
+  "movement": {
+    "bindRooms": 1119,
+    "bindings": 2248,
+    "guarded": 525,
+    "unresolved": 6,
+    "spatial": 3441,
+    "unhandledScripts": 2
+  },
   "source": "https://github.com/Delwing/arkadia-mapa/raw/refs/heads/master/map_master3.dat",
   "sourceSha256": "9a16eeba21bbe78aa276790ee3d85df9e340783814eadcf7cc8de8ece2cfbe72",
   "mudletMapVersion": 20,

@@ -1,0 +1,185 @@
+#NOP Przejazd z automatycznym wyborem kierunku na rozstajach.;
+#IF {&{nav_junction_wait} == 0} {#VARIABLE {nav_junction_wait} {1.25}}
+#VARIABLE {nav_junction_seen} {0}
+#VARIABLE {nav_probe} {0}
+#VARIABLE {nav_retried} {0}
+#VARIABLE {nav_leg_start} {0}
+
+#ALIAS {nav_woz_pause}
+{
+    #UNTICKER {nav_next_timer};
+    #UNTICKER {nav_timeout_timer};
+    #UNTICKER {nav_junction_timer};
+    #UNTICKER {nav_cross_timer};
+    #UNTICKER {nav_recovery_timer};
+    #VARIABLE {nav_junction_seen} {0};
+    #VARIABLE {nav_probe} {0};
+    #VARIABLE {nav_phase} {pause};
+    #DELAY {nav_next_timer} {nav_send_next} {%1}
+}
+
+#ALIAS {nav_woz_arrival}
+{
+    #VARIABLE {nav_retried} {0};
+    #VARIABLE {nav_probe} {0};
+    #UNTICKER {nav_recovery_timer};
+    #UNTICKER {nav_cross_timer};
+    #IF {$nav_junction_seen == 1}
+    {
+        nav_woz_pause $nav_junction_delay;
+        #RETURN
+    };
+    #IF {$nav_stop_here == 1}
+    {
+        nav_woz_pause $nav_stop_delay;
+        #SEND {stop};
+        #RETURN
+    };
+    #IF {$nav_cross_here == 1}
+    {
+        #DELAY {nav_cross_timer} {nav_woz_missing_signal} {$nav_junction_wait}
+    };
+    nav_watchdog
+}
+
+#NOP Rozgalezienie wg sieci wozowej, ale bez komunikatu o postoju.;
+#ALIAS {nav_woz_missing_signal}
+{
+    #IF {"$nav_mode" != "woz" || "$nav_phase" != "moving"} {#RETURN};
+    nav_woz_pause $nav_stop_delay;
+    #SEND {stop}
+}
+
+#NOP Zatrzymanie moze nadejsc przed pakietem GMCP, po nim lub razem z komunikatem rozdroza.;
+#ALIAS {nav_woz_signal}
+{
+    #IF {"$nav_mode" == "idle"}
+    {
+        #VARIABLE {ark_driving} {0};
+        #RETURN
+    };
+    #IF {"$nav_mode" != "woz"} {#RETURN};
+    #IF {"$nav_phase" == "pause"}
+    {
+        nav_woz_pause $nav_junction_delay;
+        #RETURN
+    };
+    #IF {"$nav_phase" != "moving"} {#RETURN};
+    #IF {$nav_junction_seen == 1} {#RETURN};
+    #VARIABLE {nav_junction_seen} {1};
+    #UNTICKER {nav_cross_timer};
+    #UNTICKER {nav_junction_timer};
+    #DELAY {nav_junction_timer} {nav_woz_resolve_signal} {$nav_junction_delay}
+}
+#ALIAS {nav_woz_resolve_signal}
+{
+    #IF {"$nav_mode" != "woz" || "$nav_phase" != "moving" || $nav_junction_seen == 0} {#RETURN};
+    #IF {$nav_index > $nav_leg_start}
+    {
+        nav_woz_pause 0.05
+    }
+    {
+        nav_woz_probe
+    }
+}
+
+#NOP Jedno odswiezenie i maksymalnie jedna ponowna proba bez postepu.;
+#ALIAS {nav_woz_probe}
+{
+    #IF {"$nav_mode" != "woz" || "$nav_phase" != "moving" || $nav_probe == 1} {#RETURN};
+    #IF {$nav_retried == 1}
+    {
+        nav_abort Brak postepu po ponowieniu kierunku;
+        #RETURN
+    };
+    #UNTICKER {nav_timeout_timer};
+    #UNTICKER {nav_junction_timer};
+    #UNTICKER {nav_cross_timer};
+    #VARIABLE {nav_probe} {1};
+    #VARIABLE {nav_probe_room} {$room_id};
+    #DELAY {nav_recovery_timer} {nav_woz_recover} {$nav_sync_timeout};
+    ark_query_room
+}
+#ALIAS {nav_woz_recover}
+{
+    #IF {"$nav_mode" != "woz" || "$nav_phase" != "moving" || $nav_probe != 1} {#RETURN};
+    #IF {$room_id == 0 || $room_id != $nav_probe_room}
+    {
+        nav_abort Nie mozna potwierdzic rozdroza;
+        #RETURN
+    };
+    #VARIABLE {nav_retried} {1};
+    #SHOWME {[Woz] Brak postepu. Ponawiam kierunek z $room_id.};
+    #IF {$nav_junction_seen == 1}
+    {
+        nav_woz_pause $nav_junction_delay
+    }
+    {
+        nav_woz_pause $nav_stop_delay;
+        #SEND {stop}
+    }
+}
+
+#ACTION {^{[ >]*(?:Dojechaliscie|Dojechales|Dojechalas) (?:do|na) (?:rozdrozy|rozdroza|rozdroze|rozstaje|rozstaju|skrzyzowania|skrzyzowanie)(?: drog)?[.!] *}$} {nav_woz_signal}
+#ACTION {^{[ >]*Nie ma tu zadnej drogi, ktora mozna by dalej jechac[.!] *}$} {nav_woz_signal}
+#ACTION {^{[ >]*(?i:.*(?:woz|bryczka|powoz|dylizans)(?: [a-z]+)* zatrzymuje sie[.!] *)}$} {nav_woz_signal}
+#ACTION {^{[ >]*Nie (?:mozna jechac na |ma zadnej drogi prowadzacej na )}}
+{
+    #IF {"$nav_mode" == "woz" && "$nav_phase" == "moving"} {nav_abort Odrzucony kierunek jazdy};
+    #VARIABLE {ark_driving} {0}
+}
+
+#NOP Wzor ruchu z triggera jedziesz-wozem w skryptach Arkadii.;
+#ACTION {^{[ >]*Wraz z .* (?:jedziesz|zjezdzasz|wjezdzasz) .* (?:wozem|bryczka|dylizansem|powozem) (?:na )?}{[a-z-]+}{(?:,.*)?[.] *}$}
+{
+    ark_woz_text %2
+}
+#ALIAS {ark_woz_text}
+{
+    #IF {"$ark_seat" == "poza" && "$nav_mode" == "idle" && $ark_driving == 0} {#RETURN};
+    #IF {$room_id == 0 || $map_ready != 1 || !&{ark_directions[%1]}} {#RETURN};
+    #VARIABLE {ark_vehicle_dir} {$ark_directions[%1]};
+    #IF {"$ark_pair" == "gmcp" && $ark_pair_room == $room_id && ("$ark_pair_dir" == "-" || "$ark_pair_dir" == "$ark_vehicle_dir")}
+    {
+        #VARIABLE {ark_pair} {none};
+        #RETURN
+    };
+    #IF {"$nav_mode" == "idz" && "$nav_phase" != "settle" && "$nav_phase" != "query"} {#RETURN};
+    #VARIABLE {ark_ride_to} {0};
+    #IF {"$nav_mode" == "woz" && "$nav_phase" == "moving"}
+    {
+        #IF {"$ark_vehicle_dir" == "$nav_steps[$nav_index][cmd]"}
+        {
+            #VARIABLE {ark_ride_to} {$nav_steps[$nav_index][to]}
+        }
+    };
+    #IF {$ark_ride_to == 0}
+    {
+        #MAP GET ROOMEXITS {ark_vehicle_exits} {$room_id};
+        #IF {&{ark_vehicle_exits[$ark_vehicle_dir]}} {#VARIABLE {ark_ride_to} {$ark_vehicle_exits[$ark_vehicle_dir]}}
+    };
+    #IF {$ark_ride_to == 0 || $ark_ride_to == $room_id} {#RETURN};
+    ark_remember_pair text $ark_vehicle_dir $ark_ride_to;
+    #IF {"$nav_phase" == "settle" || "$nav_phase" == "query"}
+    {
+        #VARIABLE {nav_old_expected} {0};
+        ark_accept $ark_ride_to sledzona sync;
+        #RETURN
+    };
+    #IF {"$nav_mode" == "idle"} {#VARIABLE {ark_driving} {1}};
+    ark_accept $ark_ride_to sledzona wagon
+}
+
+#ALIAS {^jedz na {[a-z-]+}$}
+{
+    #IF {"$nav_mode" != "idle"} {nav_stop};
+    ark_clear_motion;
+    #VARIABLE {ark_driving} {1};
+    #SEND {jedz na %1}
+} {9}
+#ALIAS {^stop$}
+{
+    nav_reset;
+    #VARIABLE {ark_driving} {0};
+    #SEND {stop}
+} {9}

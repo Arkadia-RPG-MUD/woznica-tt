@@ -2,6 +2,7 @@
 // Arkadia Mudlet map -> TinTin++ native map + GMCP hash index.
 // Uses Delwing's MIT-licensed decoder (mudlet-map-binary-reader 2.0.0).
 import fs from 'node:fs';
+import {buildMovement} from './movement.mjs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { MudletMapReader } from 'mudlet-map-binary-reader';
@@ -103,7 +104,9 @@ idx.push('#VARIABLE {arkadia_index_rooms} {'+rooms.length+'}',
 if(omitted) throw Error('Invalid exit destinations: '+omitted);
 fs.writeFileSync(path.join(output,'arkadia.map'),lines.join('\n')+'\n');
 fs.writeFileSync(path.join(output,'arkadia-gmcp-index.tin'),idx.join('\n'));
+const movement=buildMovement(map,output);
 const report={
+ movement,
  source:'https://github.com/Delwing/arkadia-mapa/raw/refs/heads/master/map_master3.dat',
  sourceSha256:crypto.createHash('sha256').update(bytes).digest('hex'),
  mudletMapVersion:map.version, mapRelease:map.mUserData?.version??null, mapRevision:map.mUserData?.revision??null,

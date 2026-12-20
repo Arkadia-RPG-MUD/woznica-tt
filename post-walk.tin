@@ -1,0 +1,48 @@
+#NOP Reklama obowiazuje tylko podczas jazdy. Plik wczytujemy przy kazdym /rek on.;
+#VARIABLE {rek_enabled} {0}
+#VARIABLE {rek_tekst} {}
+#VARIABLE {ark_post_cmd} {}
+#ALIAS {/rek}
+{
+    #IF {"%0" == "off"}
+    {
+        #VARIABLE {rek_enabled} {0};
+        #SHOWME {[Reklama] Wylaczona.};
+        #RETURN
+    };
+    #IF {"%0" == "on"}
+    {
+        #VARIABLE {rek_enabled} {0};
+        #VARIABLE {rek_tekst} {};
+        #READ {PLIK.tin};
+        #IF {"$rek_tekst" == ""}
+        {
+            #SHOWME {[Reklama] Brak tekstu. Sprawdz PLIK.tin.};
+            #RETURN
+        };
+        #VARIABLE {rek_enabled} {1};
+        #SHOWME {[Reklama] Wlaczona podczas jazdy. $rek_tekst};
+        #RETURN
+    };
+    #SHOWME {[Reklama] /rek on | /rek off | stan $rek_enabled}
+}
+#ALIAS {/post_walk}
+{
+    #IF {"%0" == ""} {#SHOWME {[Post walk] $ark_post_cmd};#RETURN};
+    #VARIABLE {ark_post_cmd} {%0};
+    #SHOWME {[Post walk] Po zmianie lokacji: $ark_post_cmd}
+}
+#ALIAS {/pwalk-}
+{
+    #VARIABLE {ark_post_cmd} {};
+    #VARIABLE {rek_enabled} {0};
+    #SHOWME {[Post walk] Polecenie i reklama wylaczone.}
+}
+#ALIAS {ark_after_move}
+{
+    #IF {"%1" == "wagon" && $rek_enabled == 1}
+    {
+        #SEND {krzyknij $rek_tekst}
+    };
+    #IF {"$ark_post_cmd" != ""} {#SEND {$ark_post_cmd}}
+}

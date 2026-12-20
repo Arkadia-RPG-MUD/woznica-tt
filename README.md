@@ -1,123 +1,185 @@
-# Woźnica TinTin++ 0.3.2 — chodzik pieszy i wozowy
+# Woźnica 0.4.1 dla TinTin++
 
-## Instalacja (Ubuntu/Debian)
+## Aktualizacja z wersji 0.4.0
 
-Rozpakuj ZIP do jednego katalogu. Z jego wnętrza:
+Zamknij klienta, rozpakuj aktualizację do katalogu wersji 0.4.0 i zastąp
+pliki programu. Archiwum aktualizacji nie zawiera `run.tin`, `PLIK.tin`,
+`skroty.tin` ani `woz_routes.lua`. Uruchom program przez `tt++ run.tin`.
+
+## Gdzie został wóz?
+
+Komunikaty gry o siadaniu w bryczce i na wozie ustawiają stan postaci.
+Sprawdzisz go poleceniem `/woz_status`. Po połączeniu stan jest nieznany
+do czasu otrzymania odpowiedniego komunikatu. Sam postój wozu nie zmienia
+tego stanu.
+
+Gdy gra potwierdzi zsiadanie z wozu lub bryczki, automat kończy jazdę
+i zapisuje bieżące ID pod wspólnym skrótem `woz` w `skroty.tin`.
+Jeśli skrótu brakuje, tworzy go. Istniejący opis pozostaje bez zmian.
+Działa to także po ręcznej jeździe i bez wcześniejszego wykrycia siadania.
+
+- `/skrot woz` pokazuje zapisaną lokację.
+- `/idz woz` rozpoczyna powrót pieszo do pozostawionego pojazdu.
+
+Wpisanie `wstan`, zsiadanie innej postaci lub wstawanie z krzesła
+nie zapisuje skrótu. Skrypt korzysta z bieżącej pozycji mappera, również
+śledzonej po wyjściach. Przy braku ID, stanie `ostatnia_znana` lub rozbieżności
+z mapą zachowuje poprzedni wpis i wyświetla ostrzeżenie. W takim przypadku
+po ustaleniu pozycji możesz wpisać `/woz_skrot woz GPS Woz` w miejscu postoju.
+
+## Pierwsza instalacja na Ubuntu lub Debianie
+
+Rozpakuj pełną paczkę do osobnego katalogu. Z jego wnętrza wykonaj
 
     sudo apt install tintin++ python3
     cp -n run.tin.example run.tin
     chmod 600 run.tin
 
-W pliku `run.tin` ustaw nazwę postaci (`arkadia_name`), hasło
-(`arkadia_password`) i sposób logowania (`arkadia_auto_password`:
-0 = wpisywanie hasła ręcznie, 1 = automatyczne wysłanie hasła).
-Następnie uruchom:
+W `run.tin` ustaw `arkadia_name`. Wartość `arkadia_auto_password` równa 0
+oznacza ręczne wpisanie hasła. Przy wartości 1 klient używa `arkadia_password`.
+Hasło przechowywane jest w pliku jawnym tekstem. Połączenie Telnet na porcie
+20023 jest nieszyfrowane. Zachowaj swoje ustawienia przed ostatnią linią
+`#READ {woznica-gmcp.tin}`. Uruchom program przez `tt++ run.tin`.
 
-    tt++ run.tin
-
-`run.tin` jest Twoim prywatnym plikiem konfiguracyjnym. Możesz w nim
-dodawać własne ustawienia przed ostatnim poleceniem
-`#READ {woznica-gmcp.tin}`. Domyślne wartości ustawień mapy i chodzika
-nie nadpisują tych podanych w `run.tin`.
-Hasło pozostaje w jawnym tekście lokalnie; nie udostępniaj tego pliku.
-Połączenie Telnet nie jest szyfrowane.
-
-### Aktualizacje
-
-Archiwum programu celowo nie zawiera `run.tin`, tylko przykład
-`run.tin.example`. Przy aktualizacji zachowaj swój `run.tin` i kopię
-`skroty.tin` (jeśli zmieniałeś skróty). Nie nadpisuj prywatnej konfiguracji
-przykładem. W przyszłości nie trzeba edytować kodu programu, by zmienić
-ustawienia logowania.
-
-## Komendy
+## Trasy i tempo
 
 | Komenda | Działanie |
 | --- | --- |
-| `/idz wyzima` | Chodzik pieszy do skrótu |
-| `/idz 339` | Chodzik pieszy do ID Mudleta z domyślnym opóźnieniem |
-| `/idz 56 2` | Marsz do ID 56 z opóźnieniem 2 s |
-| `/idz wyzima 0.5` | Marsz do skrótu z opóźnieniem 0,5 s |
-| `/dalej 1.5` | Zmień opóźnienie na 1,5 s; po zatrzymaniu wznów ostatni pieszy cel |
-| `/dalej` | Wznów/utrzymaj ostatnie tempo |
-| `/wolniej` | Zwiększ bieżące opóźnienie o 25% |
-| `/szybciej` | Zmniejsz bieżące opóźnienie o 25% |
-| `/woz wyzimaw` | Jazda do skrótu po sieci wozowej |
-| `/woz 312` | Jazda do ID Mudleta |
-| `/idz i1fd75c220` | Cel wskazany przez internal_id (obsługiwany także przez /woz) |
-| `/idz_trasa CEL`, `/woz_trasa CEL` | Wyznacz i pokaż trasę bez wykonywania ruchu |
-| `/stop`, `/idz_stop` | Zatrzymaj automat; podczas jazdy wysyła fizyczne stop |
-| `/woz_stop` | Awaryjny fizyczny stop, także bez aktywnego automatu |
-| `/wznow`, `/woz_wznow`, `/idz_wznow` | Przelicz ostatni cel z bieżącej znanej pozycji |
-| `/chodzik_status`, `/woz_status`, `/idz_status` | Stan chodzika |
+| `/idz 56 2` | Marsz do ID 56 z przerwą 2 s po kolejnych krokach |
+| `/idz wyzima 0.5` | Marsz do skrótu z przerwą 0,5 s |
+| `/idz wyzima` | Marsz z domyślną przerwą z konfiguracji |
+| `/woz wyzimaw` lub `/woz 312` | Przejazd wozem po sieci drogowej |
+| `/idz_trasa CEL`, `/woz_trasa CEL` | Podgląd, gdy automat jest zatrzymany |
+| `/dalej` lub `/wznow` | Odczyt GMCP i przeliczenie ostatniej trasy z bieżącego miejsca w ostatnim trybie |
+| `/dalej 1.5` | Wznowienie ostatniej trasy pieszej z nowym opóźnieniem |
+| `/wolniej`, `/szybciej` | Zmiana bieżącej przerwy odpowiednio o +25% i −25% |
+| `/stop`, `/idz_stop` | Anulowanie trasy. W trakcie jazdy wysyła też polecenie stop |
+| `/woz_stop` | Wysyła stop również przy wyłączonym automacie |
+| `/chodzik_status`, `/idz_status`, `/woz_status` | Tryb, etap, pozycja, cel i krok |
+| `/chodzik_pomoc` | Skrócona pomoc |
+
+Oba tryby przyjmują ID, internal_id lub skrót. Możesz zmienić cel również
+w trakcie ruchu. Kolejne prawidłowe `/idz` lub `/woz` kasuje oczekujące
+polecenia starej trasy. Wóz dostaje `stop`. Program pyta o Room.Info,
+po czym wylicza trasę z potwierdzonego ID. Gdy nie ma odpowiedzi lub
+dopasowania, korzysta z ostatniej pozycji na mapie i informuje o tym.
+Jeśli oba źródła są puste, automat czeka na ponowne polecenie po lokalizacji.
+
+Pierwszy krok pieszy następuje po wyznaczeniu trasy. Czas kolejnego
+kroku liczony jest od potwierdzenia poprzedniego. Zmiana tempa podczas
+odliczania uruchamia je od nowa. `/dalej` zachowuje ostatni cel, tryb
+i tempo. `/idz_wznow` oraz `/woz_wznow` pozostają aliasami `/wznow`.
+
+## Mapa i wyjścia
+
+| Komenda | Działanie |
+| --- | --- |
+| `/lokacja` | ID, internal_id, klucz GMCP oraz źródło pozycji |
+| `/gmcp` | Ostatni pakiet Room.Info |
+| `/odswiez` | Zatrzymanie automatu i ręczne odświeżenie GMCP |
+| `/mapa_id 312` | Wskazanie znanej pozycji na mapie bez ruchu w grze |
+| `/mapa`, `/mapa on`, `/mapa off` | Podgląd, włączenie lub wyłączenie panelu |
+| `/wyjscia` | Lokalne przejścia, przypisania kierunków i ich cele |
+| `/wyjscie przejdz za barak` | Przejście po pełnej nazwie polecenia z mapy |
+
+Skróty kierunków to `n ne e se s sw w nw u d`. Rozpoznawane są też
+pełne nazwy angielskie i polskie, w tym `gora`, `gore`, `dol` i kierunki
+z łącznikiem. Możesz wpisać samo polecenie specjalne, np. `schody`.
+
+Wzorując się na mapperze Arkadii, program uwzględnia lokalne reguły
+`dir_bind`, w tym przygotowanie przejścia i polecenia po ruchu.
+W lokacji 897 wpisanie `d` wysyła `otworz klape` oraz `d`.
+W lokacji 83 wpisanie `sw` używa `przejdz za barak` do lokacji 88.
+Jeśli nie ma zwykłego kierunku ani przypisania, program może przypisać
+kierunek do jednoznacznego wyjścia specjalnego lub schodów na tym samym
+obszarze na podstawie ich położenia. Ostrzeżenia mapy blokują dany kierunek.
+Przejścia ze skryptami Lua i niejednoznaczne przypisania bez celu wymagają
+ręcznej decyzji. Nie ma automatycznego otwierania wszystkich drzwi.
+
+Ruch ręczny znanym wyjściem przesuwa znacznik po grafie. Typowe komunikaty
+o blokadzie cofają ostatni taki krok. Dopasowanie GMCP koryguje pozycję.
+Status `gmcp` oznacza zgodny hash. `sledzona` oznacza wnioskowanie po
+połączeniu na mapie. `mapa`, `reczna` i `ostatnia_znana` także nie dają
+niezależnego potwierdzenia z serwera. Przy braku ID chodzik pieszy korzysta
+z oczekiwanego przejścia i pakietu z wyjściami. Gdy brakuje całego pakietu,
+automat po czasie oczekiwania przerywa marsz. Zweryfikuj pozycję przed
+wznowieniem, szczególnie po nierozpoznanej blokadzie lub teleportacji.
+
+## Wóz i rozstaje
+
+Wsiądź do pojazdu przed uruchomieniem `/woz`. Program wyznacza trasę
+wyłącznie po skierowanych połączeniach z `woz_routes.lua`. Używa polecenia
+`jedz na KIERUNEK`. Między rozstajami pojazd jedzie sam.
+
+Mapper uwzględnia komunikat o kierunku jazdy wozem i aktualizacje GMCP.
+Komunikat o rozstajach, końcu drogi lub zatrzymaniu może poprzedzać
+aktualizację lokacji. Program chwilę czeka na zmianę pozycji, a następnie
+wybiera kierunek. Na rozgałęzieniach z bazy jest dodatkowe odliczanie
+na wypadek braku komunikatu. Na polach `force_stop` i u celu wysyłany jest
+`stop`. Przy braku postępu automat odświeża GMCP i może jednokrotnie
+ponowić kierunek. Kolejne niepowodzenie przerywa jazdę.
+
+## Reklama i komenda po ruchu
+
+W pliku `PLIK.tin` zmień treść zmiennej `rek_tekst` i zapisz plik, np.
+
+    #VARIABLE {rek_tekst} {Wolna bryczka! Kto potrzebuje podwozki?}
+
+- `/rek on` wczytuje plik ponownie i włącza reklamę. Komenda gry to
+  `krzyknij TEKST`. W samym pliku wpisz wyłącznie treść reklamy.
+- `/rek off` wyłącza reklamę. Po połączeniu jest domyślnie wyłączona.
+- `/rek` pokazuje stan. Po edycji pliku ponownie wpisz `/rek on`.
+- `/post_walk rozejrzyj sie` ustawia dodatkowe pojedyncze polecenie gry
+  po zmianie lokacji pieszo i wozem. Nie jest wymagane do reklamy.
+- `/pwalk-` usuwa to polecenie i wyłącza reklamę.
+
+Reklama działa w trakcie `/woz` i rozpoznanej jazdy ręcznej. Zmiany przy
+lokalizacji startowej, ręcznym ustawieniu mapy i odświeżaniu tego samego ID
+nie wywołują okrzyku. Przy utracie części zdarzeń nie da się odtworzyć
+każdej pominiętej lokacji. Program nie wysyła zaległych okrzyków.
+
+## Skróty
+
+| Polecenie | Znaczenie |
+| --- | --- |
 | `/pokaz_skroty` | Lista wspólnych skrótów |
 | `/skrot wyzimaw` | Szczegóły skrótu |
-| `/dodaj_skrot 312 mojskrot Wyzima plac` | Dodaj lub nadpisz skrót |
-| `/woz_skrot mojskrot Wyzima plac` | Zapisz bieżącą lokację jako wspólny skrót |
+| `/dodaj_skrot 312 mojskrot Wyzima plac` | Zapisz nazwę i opis dla podanego ID |
+| `/woz_skrot mojskrot Wyzima plac` | Zapisz bieżącą lokację |
 | `/usun_skrot mojskrot` | Usuń skrót |
-| `/lokacja` | ID, internal_id, hash i status lokalizacji |
-| `/odswiez`, `/gmcp` | Odświeżenie GMCP / ostatni pakiet |
-| `/mapa on`, `/mapa off`, `/mapa` | Panel mapy w terminalu |
-| `/mapa_id 312` | Ręczne ustawienie pozycji (bez ruchu w grze) |
-| `/chodzik_pomoc` | Lista komend |
 
-## Jak działa
+## Parametry opcjonalne w run.tin
 
-* Mapa Delwing zawiera 26 989 lokacji i 96 445 skierowanych połączeń.
-  Zachowano ID Mudleta, internal_id, wagi, blokady, specjalne wyjścia i indeks
-  7 590 autorytatywnych hashy GMCP.
-* Chodzik pieszy wyznacza trasę ważonym algorytmem Dijkstry, omijając
-  zablokowane pokoje i wyjścia. Wysyła kolejne polecenia po aktualizacji
-  Room.Info. Obsługuje zwykłe, jednokomendowe specjalne przejścia.
-  Pierwszy krok rusza od razu; opóźnienie liczone jest po potwierdzeniu
-  danego kroku. Zmiana tempa podczas oczekiwania uruchamia odliczanie
-  z nową wartością od momentu zmiany; nie wysyła dodatkowego ruchu.
-  `/idz CEL` bez czasu korzysta z domyślnej wartości nav_foot_delay,
-  a `/wznow` / `/dalej` zachowują ostatnią wartość, jeśli nie podano nowej.
-* Chodzik wozowy korzysta wyłącznie z 4 222 lokacji i 8 826 skierowanych
-  połączeń z dostarczonego `woz_routes.lua`, w tym 11 rozdroży force_stop.
-  Przed rozpoczęciem jazdy trzeba samemu wsiąść do wozu. Chodzik wysyła
-  `jedz na KIERUNEK`, pozwala pojazdowi samodzielnie jechać po odcinku,
-  reaguje na rozdroża, wymusza stop w odpowiednich punktach oraz w celu.
-* Baza `skroty.tin` zawiera 216 dostarczonych skrótów. Używa jej zarówno
-  /idz, jak i /woz. Zmiany zapisują się do tego pliku. Zrób jego kopię
-  zapasową przed aktualizacją pakietu.
-* Python uruchamia się tylko przy wyznaczaniu trasy lub sprawdzaniu ID
-  nowego skrótu. Nawigacja nie wykonuje subprocessów przy każdym kroku.
-* Kontrola pozycji: prawidłowy hash GMCP ma pierwszeństwo. Podczas
-  aktywnego przejazdu, gdy pakiet nie zawiera współrzędnych, następny
-  węzeł można śledzić na podstawie planu i zgodności standardowych wyjść
-  GMCP; status to **sledzona**, nie **gmcp**. Jest to pozycja wnioskowana,
-  a nie niezależne potwierdzenie ID. Sprzeczne ID, niezgodne wyjścia,
-  nieznany hash lub timeout przerywają trasę. Jeżeli pozycja jest
-  nieznana, użyj /odswiez lub /mapa_id po samodzielnym ustaleniu lokacji.
-  Ręczne ruchy bez aktywnego chodzika nie są śledzone na niehaszowanych
-  lokacjach. Nie używaj ręcznych poleceń ruchu ani /odswiez w czasie trasy.
+Zmienną ustaw przed wczytaniem głównego skryptu, np.
+`#VARIABLE {nav_sync_timeout} {1.5}`. Wszystkie czasy są w sekundach.
 
-## Ustawienia własne w run.tin
+| Zmienna | Domyślnie | Zastosowanie |
+| --- | --- | --- |
+| `nav_foot_delay` | 0.25 | Przerwa między krokami |
+| `nav_sync_grace` | 0.20 | Czas na dokończenie poprzedniego ruchu przed zapytaniem |
+| `nav_sync_timeout` | 1.0 | Oczekiwanie na odpowiedź o pozycji |
+| `nav_stop_delay` | 0.80 | Oczekiwanie po wymuszonym zatrzymaniu |
+| `nav_junction_delay` | 0.30 | Czas na komunikaty z rozstajów |
+| `nav_junction_wait` | 1.25 | Oczekiwanie na sygnał postoju w rozgałęzieniu |
+| `nav_timeout_seconds` | 10 | Brak postępu na odcinku |
+| `ark_pair_window` | 0.65 | Powiązanie komunikatu o jeździe z pakietem GMCP |
+| `nav_track_unhashed` | 1 | Wnioskowanie o kroku chodzika z pakietu bez hasha. Ustaw 0, by je wyłączyć |
 
-- `nav_foot_delay` = 0.25 s – domyślne opóźnienie dla nowej trasy pieszej.
-- `nav_stop_delay` = 0.80 s – oczekiwanie po wysłaniu stop wozu,
-  skracane po rozpoznaniu potwierdzenia zatrzymania.
-- `nav_junction_delay` = 0.30 s – oczekiwanie przy komunikacie rozdroża.
-- `nav_timeout_seconds` = 10 s – brak Room.Info przerywa automat.
-- `nav_track_unhashed` = 1 – śledzenie po zgodności wyjść, 0 – wyłącznie
-  precyzyjny hash GMCP.
+## Dane i zakres kontroli
 
-## Ograniczenia
+Mapa Delwing 0.260.0 zawiera 26 989 lokacji, 96 445 połączeń, 4 283 wyjścia
+specjalne i 7 590 hashy GMCP. Baza wozu zawiera 4 222 lokacje, 8 826
+połączeń i 11 oznaczeń `force_stop`. Pełna paczka zawiera 216 skrótów.
+W czasie gry wymagane są jedynie TinTin++ i Python 3. Konwerter Node.js
+służy do odtworzenia mapy i indeksu `arkadia-ruch.tin` z pliku Mudleta.
+W katalogu z plikami projektu wykonaj `npm ci`, potem
+`node convert-map.mjs map_master3.dat .` tylko przy ponownej konwersji.
 
-Nie otwiera automatycznie drzwi, nie rozwiązuje skryptów przejść
-wieloetapowych i nie obsługuje jeszcze opłat, drużyn, pasażerów ani nauki
-nowych dróg. Współrzędne rysunku Mudleta nie służą do zgadywania hashy.
-TinTin++ renderuje topologię mapy, a nie identyczny układ graficzny Mudleta.
-Plik `woz_walker_settings.lua` dotyczy nakładki kolorów Mudleta i nie jest
-potrzebny do nawigacji. W tej wersji nie dodano kolorowej nakładki traktów.
+Źródło mapy — https://github.com/Delwing/arkadia-mapa/raw/refs/heads/master/map_master3.dat
 
-Wykonano podstawowe sprawdzenie odczytu plików i skrótów oraz planowania
-w TinTin++ 2.02.20. W 0.3.1 sprawdzono wczytanie konfiguracji bez połączenia
-z serwerem; w 0.3.2 sprawdzono obsługę parametrów tempa offline. Nie wykonywano jazdy ani logowania na żywym serwerze.
-Przed użyciem na długiej trasie zweryfikuj zachowanie na krótkim odcinku.
-
-Źródło mapy:
-https://github.com/Delwing/arkadia-mapa/raw/refs/heads/master/map_master3.dat
-Wersja danych mapy 0.260.0 (szczegóły w map-conversion.json).
+Przy porównaniu wykorzystano skrypty Arkadii z katalogu arkadia-master,
+w szczególności mapper/map.lua, mapper/core.lua, mapper/walker.lua,
+mapper/walk_cmd.lua, mapper.lua i trigger jedziesz-wozem w Arkadia.xml.
+W wersji 0.4.1 sprawdzono offline w TinTin++ 2.02.20 rozpoznawanie obu
+pojazdów oraz dodawanie, aktualizowanie i ponowne wczytywanie skrótu. Zachowanie przy rzeczywistych opóźnieniach serwera
+i innych wariantach komunikatów wymaga potwierdzenia w grze.

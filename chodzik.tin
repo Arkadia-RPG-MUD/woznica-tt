@@ -1,4 +1,4 @@
-#NOP --- Chodzik pieszy i wozowy 0.3.2 ---;
+#NOP --- Chodzik pieszy i wozowy 0.4.1 ---;
 #MESSAGE {TICKER} {OFF}
 #MESSAGE {DELAY} {OFF}
 #VARIABLE {nav_mode} {idle}
@@ -15,62 +15,81 @@
 #IF {&{nav_timeout_seconds} == 0} {#VARIABLE {nav_timeout_seconds} {10}}
 #NOP 1 = sledzenie po wyjsciach, 0 = wylaczne potwierdzenia po hashu GMCP.;
 #IF {&{nav_track_unhashed} == 0} {#VARIABLE {nav_track_unhashed} {1}}
-#VARIABLE {nav_dirs} {{polnoc}{1}{polnocny-wschod}{2}{wschod}{4}{poludniowy-wschod}{8}{poludnie}{16}{poludniowy-zachod}{32}{zachod}{64}{polnocny-zachod}{128}{gora}{256}{dol}{512}}
+#IF {&{nav_sync_timeout} == 0} {#VARIABLE {nav_sync_timeout} {1.0}}
+#IF {&{nav_sync_grace} == 0} {#VARIABLE {nav_sync_grace} {0.20}}
+#VARIABLE {nav_old_expected} {0}
+#VARIABLE {nav_old_mask} {0}
+#VARIABLE {nav_sync_exact} {0}
 
 #ALIAS {nav_reset}
 {
     #UNTICKER {nav_next_timer};
     #UNTICKER {nav_timeout_timer};
     #UNTICKER {nav_junction_timer};
+    #UNTICKER {nav_cross_timer};
+    #UNTICKER {nav_recovery_timer};
+    #UNTICKER {nav_check_timer};
+    #UNTICKER {nav_query_timer};
     #VARIABLE {nav_mode} {idle};
-    #VARIABLE {nav_phase} {idle}
+    #VARIABLE {nav_phase} {idle};
+    #VARIABLE {nav_junction_seen} {0};
+    #VARIABLE {nav_probe} {0};
+    #VARIABLE {nav_retried} {0};
+    #VARIABLE {ark_driving} {0}
 }
 
 #ALIAS {nav_stop}
 {
-    #IF {"$nav_mode" == "woz"} {#SEND {stop}};
+    #IF {"$nav_mode" == "woz" || $ark_driving == 1} {#SEND {stop}};
     nav_reset
 }
 
 #ALIAS {nav_abort}
 {
     nav_stop;
-    #SHOWME {<138>[Chodzik] Przerwano: %0. Sprawdz /lokacja, potem ponow komende.<088>}
+    #SHOWME {<138>[Chodzik] Przerwano: %0. Sprawdz /lokacja, potem /dalej.<088>}
 }
 
 #ALIAS {nav_timeout}
 {
-    #IF {"$nav_mode" != "idle"}
+    #IF {"$nav_phase" != "moving"} {#RETURN};
+    #IF {"$nav_mode" == "woz"} {nav_woz_probe;#RETURN};
+    #IF {"$nav_mode" == "idz"}
     {
         nav_abort Brak potwierdzenia ruchu;
-        arkadia_unlocate;
-        #VARIABLE {room_state} {niepewna}
+        #VARIABLE {room_state} {ostatnia_znana}
     }
 }
 
 #ALIAS {nav_watchdog}
 {
+    #UNTICKER {nav_timeout_timer};
     #DELAY {nav_timeout_timer} {nav_timeout} {$nav_timeout_seconds}
 }
 
 #ALIAS {nav_send_next}
 {
     #IF {"$nav_mode" == "idle" || "$nav_phase" != "pause"} {#RETURN};
-    #IF {$nav_index > $nav_plan_n || $room_id == 0}
+    #IF {$nav_index > $nav_plan_n || $room_id == 0 || $room_id != $nav_at}
     {
-        nav_abort Brak pewnej pozycji lub kroku;
+        nav_abort Zmiana pozycji przed kolejnym krokiem;
         #RETURN
     };
     #VARIABLE {nav_phase} {moving};
     #VARIABLE {nav_leg_start} {$nav_index};
     #VARIABLE {nav_cmd} {$nav_steps[$nav_index][cmd]};
+    #VARIABLE {nav_junction_seen} {0};
     nav_watchdog;
     #IF {"$nav_mode" == "woz"}
     {
+        #VARIABLE {ark_driving} {1};
         #SEND {jedz na $nav_cmd}
     }
     {
-        #SEND {$nav_cmd}
+        #VARIABLE {ark_from} {$room_id};
+        #VARIABLE {ark_key} {$nav_cmd};
+        #VARIABLE {ark_dest} {$nav_steps[$nav_index][to]};
+        ark_walk_send
     }
 }
 
@@ -87,143 +106,45 @@
     }
 }
 
-#ALIAS {nav_reached_step}
+#NOP Rozlicz zmiane pozycji raz. Woz moze przeskoczyc pakiet na tej samej trasie.;
+#ALIAS {nav_arrival}
 {
-    #UNTICKER {nav_timeout_timer};
-    #VARIABLE {nav_stop_here} {$nav_steps[$nav_index][stop]};
-    #MATH {nav_index} {$nav_index + 1};
-    #IF {$nav_index > $nav_plan_n}
+    #IF {"$nav_phase" == "query" || "$nav_phase" == "settle" || "$nav_mode" == "idle"} {#RETURN};
+    #IF {$room_id == $nav_plan_target} {nav_finish;#RETURN};
+    #IF {$room_id != $nav_steps[$nav_index][to]}
     {
-        nav_finish;
-        #RETURN
+        #VARIABLE {nav_match} {0};
+        #IF {"$nav_mode" == "woz" && "$room_state" == "gmcp"}
+        {
+            #LOOP {$nav_index} {$nav_plan_n} {nav_scan}
+            {
+                #IF {$room_id == $nav_steps[$nav_scan][to]} {#VARIABLE {nav_match} {$nav_scan};#BREAK}
+            }
+        };
+        #IF {$nav_match == 0} {nav_abort Pozycja poza zaplanowana trasa;#RETURN};
+        #VARIABLE {nav_index} {$nav_match}
     };
+    #IF {"$nav_mode" == "idz" && "$nav_phase" != "moving"} {nav_abort Ruch podczas postoju;#RETURN};
+    #UNTICKER {nav_timeout_timer};
+    #VARIABLE {nav_at} {$room_id};
+    #VARIABLE {nav_stop_here} {$nav_steps[$nav_index][stop]};
+    #VARIABLE {nav_cross_here} {$nav_steps[$nav_index][cross]};
+    #MATH {nav_index} {$nav_index + 1};
+    #IF {$nav_index > $nav_plan_n} {nav_finish;#RETURN};
     #IF {"$nav_mode" == "woz"}
     {
-        #IF {$nav_stop_here == 1}
+        #IF {"$nav_phase" == "pause"}
         {
-            #VARIABLE {nav_phase} {pause};
-            #UNTICKER {nav_junction_timer};
-            #SEND {stop};
-            #DELAY {nav_next_timer} {nav_send_next} {$nav_stop_delay}
+            nav_woz_pause $nav_stop_delay;
+            #SEND {stop}
         }
         {
-            #NOP Woz jedzie automatycznie po trakcie.;
-            nav_watchdog
+            nav_woz_arrival
         }
     }
     {
         #VARIABLE {nav_phase} {pause};
         #DELAY {nav_next_timer} {nav_send_next} {$nav_walk_delay}
-    }
-}
-
-#ALIAS {nav_reached_junction}
-{
-    #IF {"$nav_mode" == "woz" && "$nav_phase" == "moving"}
-    {
-        #IF {$nav_index == $nav_leg_start}
-        {
-            nav_abort Woz zatrzymal sie bez potwierdzonego przejazdu;
-            #RETURN
-        };
-        #UNTICKER {nav_timeout_timer};
-        #VARIABLE {nav_phase} {pause};
-        nav_send_next
-    }
-}
-
-#ACTION {^Dojechaliscie do rozdrozy.$}
-{
-    #IF {"$nav_mode" == "woz" && "$nav_phase" == "moving"}
-    {
-        #DELAY {nav_junction_timer} {nav_reached_junction} {$nav_junction_delay}
-    }
-}
-#ACTION {^Nie ma tu zadnej drogi, ktora mozna by dalej jechac.$}
-{
-    #IF {"$nav_mode" == "woz" && "$nav_phase" == "moving"}
-    {
-        #DELAY {nav_junction_timer} {nav_reached_junction} {$nav_junction_delay}
-    }
-}
-#ACTION {^%*{woz|bryczka|powoz} zatrzymuje sie.$}
-{
-    #IF {"$nav_mode" == "woz" && "$nav_phase" == "pause"}
-    {
-        #DELAY {nav_next_timer} {nav_send_next} {0.12}
-    }
-}
-#ACTION {^Nie mozna jechac na %*.$}
-{
-    #IF {"$nav_mode" == "woz"} {nav_abort Odrzucony kierunek jazdy}
-}
-#ACTION {^Nie ma zadnej drogi prowadzacej na %*.$}
-{
-    #IF {"$nav_mode" == "woz"} {nav_abort Brak drogi w tym kierunku}
-}
-#ACTION {^Nie mozesz isc %*}
-{
-    #IF {"$nav_mode" == "idz"} {nav_abort Ruch zablokowany}
-}
-#ACTION {^Nie ma tu zadnego wyjscia %*}
-{
-    #IF {"$nav_mode" == "idz"} {nav_abort Ruch zablokowany}
-}
-
-#NOP GMCP: liczymy maske znanych polskich kierunkow bez dodatkowego procesu.;
-#ALIAS {nav_exit_mask}
-{
-    #VARIABLE {nav_gmcp_mask} {0};
-    #IF {&{room_data[exits]}}
-    {
-        #FOREACH {$room_data[exits][]} {nav_exit}
-        {
-            #IF {&{nav_dirs[$nav_exit]}}
-            {
-                #MATH {nav_gmcp_mask} {$nav_gmcp_mask | $nav_dirs[$nav_exit]}
-            }
-        }
-    }
-}
-
-#NOP Wywolywane dla kazdego Room.Info, przed zmiana pozycji przez mapper.;
-#ALIAS {nav_room_packet}
-{
-    #VARIABLE {nav_inferred} {0};
-    #IF {"$nav_mode" == "idle"} {#RETURN};
-    #IF {$room_new_id > 0 && $room_new_id == $room_id}
-    {
-        #NOP Powtorzenie znanej pozycji - nie zaliczamy kroku.;
-        #RETURN
-    };
-    #IF {"$nav_phase" != "moving"}
-    {
-        nav_abort Nieoczekiwana zmiana lokacji podczas postoju;
-        #RETURN
-    };
-    #VARIABLE {nav_expected} {$nav_steps[$nav_index][to]};
-    #IF {$room_new_id > 0}
-    {
-        #IF {$room_new_id != $nav_expected}
-        {
-            nav_abort GMCP wskazuje inna lokacje niz trasa;
-            #RETURN
-        }
-    }
-    {
-        #IF {"$room_new_hash" != "brak" || $nav_track_unhashed == 0}
-        {
-            nav_abort Brak wiarygodnego dopasowania GMCP;
-            #RETURN
-        };
-        nav_exit_mask;
-        #IF {$nav_gmcp_mask == 0 || $nav_gmcp_mask != $nav_steps[$nav_index][mask]}
-        {
-            nav_abort Wyjscia GMCP nie zgadzaja sie z planowana lokacja;
-            #RETURN
-        };
-        #VARIABLE {room_new_id} {$nav_expected};
-        #VARIABLE {nav_inferred} {1}
     }
 }
 
@@ -241,7 +162,7 @@
     }
 }
 
-#NOP Zmieniamy tylko tempo pieszego chodzika; aktywne oczekiwanie odnawiamy.;
+#NOP Zmieniamy tylko tempo pieszego chodzika. Aktywne oczekiwanie odnawiamy.;
 #ALIAS {nav_apply_walk_delay}
 {
     #VARIABLE {nav_walk_delay} {%1};
@@ -253,45 +174,129 @@
     #SHOWME {[Idz] Opoznienie: $nav_walk_delay s.}
 }
 
+#NOP Kazde nowe zlecenie ma wlasny cykl zatrzymania, synchronizacji i planowania.;
 #ALIAS {nav_begin %1 %2 %3 %4}
 {
-    #IF {"$nav_mode" != "idle"}
+    #VARIABLE {nav_request_mode} {%1};
+    #VARIABLE {nav_request_key} {%2};
+    #VARIABLE {nav_request_preview} {%3};
+    #VARIABLE {nav_request_delay} {%4};
+    #IF {"$nav_request_mode" != "idz" && "$nav_request_mode" != "woz"} {#RETURN};
+    #IF {$map_ready != 1 || $ark_movement_ready != 1}
     {
-        #SHOWME {[Chodzik] Trasa juz trwa. Najpierw /stop.};
+        #SHOWME {[Chodzik] Sprawdz mape i plik arkadia-ruch.tin.};
         #RETURN
     };
-    #IF {$map_ready != 1 || $room_id == 0}
+    #IF {"$nav_request_mode" == "idz" && $nav_request_preview == 0}
     {
-        #SHOWME {[Chodzik] Brak lokalizacji. Uzyj /odswiez lub /mapa_id ID.};
-        #RETURN
-    };
-    #VARIABLE {nav_requested_mode} {%1};
-    #VARIABLE {nav_target} {%2};
-    #VARIABLE {nav_preview} {%3};
-    #VARIABLE {nav_requested_delay} {%4};
-    #IF {"$nav_requested_mode" == "idz" && $nav_preview == 0}
-    {
-        nav_validate_delay $nav_requested_delay;
+        nav_validate_delay $nav_request_delay;
         #IF {$nav_delay_ok != 1} {#RETURN}
     };
-    #FORMAT {nav_target} {%l} {$nav_target};
-    #REGEX {$nav_target} {^{[a-z0-9_-]+}$}
-    {}
+    #FORMAT {nav_request_key} {%l} {$nav_request_key};
+    #VARIABLE {nav_valid_target} {0};
+    #REGEX {$nav_request_key} {^{[a-z0-9_-]+}$}
     {
-        #SHOWME {[Chodzik] Uzycie: /idz ID|SKROT lub /woz ID|SKROT.};
+        #IF {&{nav_shortcuts[$nav_request_key][id]}}
+        {
+            #VARIABLE {nav_request_key} {$nav_shortcuts[$nav_request_key][id]}
+        }
+    }
+    {
+        #SHOWME {[Chodzik] Podaj ID, internal_id lub skrot.};
         #RETURN
     };
-    #IF {&{nav_shortcuts[$nav_target][id]}}
+    #REGEX {$nav_request_key} {^{(?:[1-9][0-9]*|i[0-9a-f]+)}$}
+    {#VARIABLE {nav_valid_target} {1}}
     {
-        #VARIABLE {nav_target} {$nav_shortcuts[$nav_target][id]}
+        #SHOWME {[Chodzik] Nieznany cel. Sprawdz /pokaz_skroty.};
+        #RETURN
     };
+    #IF {$nav_valid_target != 1} {#RETURN};
+    #IF {$nav_request_preview == 1}
+    {
+        #IF {"$nav_mode" != "idle"} {#SHOWME {[Chodzik] Podglad trasy po /stop.};#RETURN};
+        #IF {$room_id < 1} {#SHOWME {[Chodzik] Brak ustalonego ID startu.};#RETURN};
+        #VARIABLE {nav_requested_mode} {$nav_request_mode};
+        #VARIABLE {nav_target} {$nav_request_key};
+        #VARIABLE {nav_preview} {1};
+        nav_plan;
+        #RETURN
+    };
+    #VARIABLE {nav_wait_old} {0};
+    #VARIABLE {nav_old_expected} {0};
+    #IF {"$nav_phase" == "moving"}
+    {
+        #VARIABLE {nav_old_expected} {$nav_steps[$nav_index][to]};
+        #VARIABLE {nav_old_mask} {$nav_steps[$nav_index][mask]};
+        #VARIABLE {nav_wait_old} {1}
+    };
+    #IF {"$nav_mode" == "woz" || $ark_driving == 1 || "$nav_request_mode" == "woz"}
+    {
+        #SEND {stop};
+        #VARIABLE {nav_wait_old} {1}
+    };
+    nav_reset;
+    ark_clear_motion;
+    #VARIABLE {nav_requested_mode} {$nav_request_mode};
+    #VARIABLE {nav_target} {$nav_request_key};
+    #VARIABLE {nav_requested_delay} {$nav_request_delay};
+    #VARIABLE {nav_preview} {0};
+    #VARIABLE {nav_mode} {$nav_requested_mode};
+    #VARIABLE {nav_phase} {settle};
+    #VARIABLE {nav_sync_exact} {0};
+    #IF {$nav_wait_old == 1}
+    {
+        #DELAY {nav_query_timer} {nav_sync_query} {$nav_sync_grace}
+    }
+    {
+        nav_sync_query
+    }
+}
+
+#ALIAS {nav_sync_query}
+{
+    #IF {"$nav_phase" != "settle"} {#RETURN};
+    #VARIABLE {nav_phase} {query};
+    #DELAY {nav_check_timer} {nav_sync_finish} {$nav_sync_timeout};
+    ark_query_room
+}
+
+#ALIAS {nav_sync_finish}
+{
+    #IF {"$nav_phase" != "query"} {#RETURN};
+    #UNTICKER {nav_check_timer};
+    #VARIABLE {nav_phase} {planning};
+    #IF {$nav_sync_exact == 0}
+    {
+        #VARIABLE {nav_mapped} {0};
+        #MAP GET ROOMVNUM nav_mapped;
+        #IF {$nav_mapped > 0 && $nav_mapped != $room_id} {ark_accept $nav_mapped mapa sync}
+    };
+    #IF {$room_id < 1} {nav_abort Brak pozycji GMCP i na mapie. Uzyj /mapa_id ID;#RETURN};
+    #IF {$nav_sync_exact == 1}
+    {
+        #SHOWME {[Chodzik] GMCP potwierdza ID $room_id.}
+    }
+    {
+        #VARIABLE {room_state} {mapa};
+        #VARIABLE {room_hash} {brak};
+        #SHOWME {[Chodzik] Brak potwierdzenia GMCP. Start z mapy: $room_id.}
+    };
+    nav_plan
+}
+
+#ALIAS {nav_plan}
+{
     #VARIABLE {nav_steps} {};
     #VARIABLE {nav_plan_ok} {0};
+    #VARIABLE {nav_args_ok} {0};
+    #REGEX {$nav_requested_mode $room_id $nav_target} {^{(?:idz|woz) [1-9][0-9]* (?:[1-9][0-9]*|i[0-9a-f]+)}$} {#VARIABLE {nav_args_ok} {1}};
+    #IF {$nav_args_ok == 0} {nav_abort Niepoprawne parametry trasy;#RETURN};
     #SCRIPT {python3 nav.py $nav_requested_mode $room_id $nav_target};
     #IF {$nav_plan_ok != 1}
     {
-        #IF {"$nav_requested_mode" == "woz" && $nav_preview == 0} {#SEND {stop}};
-        #SHOWME {[Chodzik] Nie uruchomiono trasy. Wymagany python3 i pliki pakietu.};
+        nav_reset;
+        #SHOWME {[Chodzik] Nie uruchomiono trasy.};
         #RETURN
     };
     #SHOWME {<118>[Chodzik] $nav_requested_mode: $room_id -> $nav_plan_target | $nav_plan_n odcinkow.<088>};
@@ -310,6 +315,7 @@
     #VARIABLE {nav_last_target} {$nav_plan_target};
     #VARIABLE {nav_mode} {$nav_requested_mode};
     #VARIABLE {nav_phase} {pause};
+    #VARIABLE {nav_at} {$room_id};
     #VARIABLE {nav_index} {1};
     #IF {"$nav_mode" == "idz"}
     {
@@ -319,8 +325,7 @@
     #IF {$nav_plan_n == 0} {nav_finish;#RETURN};
     #IF {"$nav_mode" == "woz"}
     {
-        #SEND {stop};
-        #DELAY {nav_next_timer} {nav_send_next} {$nav_stop_delay}
+        nav_woz_pause $nav_junction_delay
     }
     {
         nav_send_next
@@ -347,31 +352,25 @@
 #ALIAS {/idz_trasa} {nav_begin idz %1 1 0}
 #ALIAS {/woz_trasa} {nav_begin woz %1 1 0}
 
-#NOP /dalej CZAS zmienia tempo w trakcie, a po przerwaniu wznawia marsz.;
 #ALIAS {/dalej}
 {
-    #IF {"$nav_mode" == "woz" || ("$nav_mode" == "idle" && "$nav_last_mode" != "idz")}
+    #IF {"$nav_last_mode" == "idle" || $nav_last_target == 0}
     {
-        #SHOWME {[Idz] Brak pieszego chodzika do kontynuacji.};
+        #SHOWME {[Chodzik] Brak poprzedniego celu.};
         #RETURN
     };
-    #VARIABLE {nav_dalej_delay} {%1};
-    #IF {"%2" != ""} {#SHOWME {Uzycie: /dalej [CZAS]};#RETURN};
-    #IF {"$nav_dalej_delay" == ""} {#VARIABLE {nav_dalej_delay} {$nav_walk_delay}};
-    nav_validate_delay $nav_dalej_delay;
-    #IF {$nav_delay_ok != 1} {#RETURN};
-    #IF {"$nav_mode" == "idz"}
+    #VARIABLE {nav_dalej_delay} {$nav_walk_delay};
+    #IF {"%0" != ""}
     {
-        nav_apply_walk_delay $nav_dalej_delay
-    }
-    {
-        nav_begin idz $nav_last_target 0 $nav_dalej_delay
-    }
+        #IF {"$nav_last_mode" != "idz" || "%2" != ""} {#SHOWME {Czas obowiazuje tylko pieszo. Uzycie: /dalej [CZAS]};#RETURN};
+        #VARIABLE {nav_dalej_delay} {%1}
+    };
+    nav_begin $nav_last_mode $nav_last_target 0 $nav_dalej_delay
 }
 
 #ALIAS {nav_change_walk_pace}
 {
-    #IF {"$nav_mode" != "idz"}
+    #IF {"$nav_mode" != "idz" || ("$nav_phase" != "moving" && "$nav_phase" != "pause")}
     {
         #SHOWME {[Idz] Pieszy chodzik nie jest aktywny.};
         #RETURN
@@ -390,7 +389,7 @@
 #ALIAS {/idz_stop} {/stop}
 #ALIAS {/woz_stop}
 {
-    #IF {"$nav_mode" != "woz"} {#SEND {stop}};
+    #IF {"$nav_mode" != "woz" && $ark_driving == 0} {#SEND {stop}};
     /stop
 }
 #ALIAS {/chodzik_status}
@@ -401,23 +400,16 @@
         #SHOWME {[Idz] Opoznienie: $nav_walk_delay s (domyslne: $nav_foot_delay s).}
     }
 }
-#ALIAS {/wznow}
-{
-    #IF {"$nav_last_mode" == "idle" || $nav_last_target == 0}
-    {
-        #SHOWME {[Chodzik] Nie ma poprzedniego celu.};
-        #RETURN
-    };
-    nav_begin $nav_last_mode $nav_last_target 0 $nav_walk_delay
-}
+#ALIAS {/wznow} {/dalej}
 #ALIAS {/idz_wznow} {/wznow}
 #ALIAS {/woz_wznow} {/wznow}
-#ALIAS {/woz_status} {/chodzik_status}
+#ALIAS {/woz_status} {/chodzik_status;ark_seat_status}
 #ALIAS {/idz_status} {/chodzik_status}
 #ALIAS {/chodzik_pomoc}
 {
     #SHOWME {/idz CEL [CZAS] | /woz CEL | /stop | /woz_stop | /wznow | /chodzik_status};
     #SHOWME {/dalej [CZAS] | /wolniej (+25%) | /szybciej (-25%)};
+    #SHOWME {/wyjscia | /wyjscie KOMENDA | /rek on | /rek off | /post_walk KOMENDA | /pwalk-};
     #SHOWME {/idz_trasa CEL | /woz_trasa CEL | /pokaz_skroty | /skrot NAZWA};
     #SHOWME {/dodaj_skrot ID NAZWA OPIS | /woz_skrot NAZWA OPIS | /usun_skrot NAZWA}
 }
@@ -456,17 +448,17 @@
     #VARIABLE {nav_short_id} {%1};
     #FORMAT {nav_key} {%l} {%2};
     #VARIABLE {nav_desc} {%3};
-    #REGEX {$nav_short_id} {^{[1-9][0-9]*}$} {}
+    #REGEX {$nav_short_id} {^{[1-9][0-9]*}$} {#NOP ID;}
     {
         #SHOWME {[Skroty] Podaj poprawny numeryczny ID.};
         #RETURN
     };
-    #REGEX {$nav_key} {^{[a-z0-9_-]+}$} {}
+    #REGEX {$nav_key} {^{[a-z0-9_-]+}$} {#NOP Skrot;}
     {
         #SHOWME {[Skroty] Nazwa: litery ASCII, cyfry, "_" lub "-".};
         #RETURN
     };
-    #REGEX {$nav_desc} {^{[a-zA-Z0-9ąćęłńóśźżĄĆĘŁŃÓŚŹŻ .,:'!?()/+-]*}$} {}
+    #REGEX {$nav_desc} {^{[a-zA-Z0-9ąćęłńóśźżĄĆĘŁŃÓŚŹŻ .,:'!?()/+-]*}$} {#NOP Opis;}
     {
         #SHOWME {[Skroty] Opis zawiera niedozwolone znaki.};
         #RETURN
@@ -498,7 +490,7 @@
 #ALIAS {/usun_skrot}
 {
     #FORMAT {nav_key} {%l} {%1};
-    #REGEX {$nav_key} {^{[a-z0-9_-]+}$} {} {#RETURN};
+    #REGEX {$nav_key} {^{[a-z0-9_-]+}$} {#NOP Skrot;} {#RETURN};
     #IF {&{nav_shortcuts[$nav_key][id]}}
     {
         #UNVARIABLE {nav_shortcuts[$nav_key]};
