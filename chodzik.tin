@@ -144,7 +144,7 @@
         #IF {"$nav_phase" == "pause"}
         {
             nav_woz_pause $nav_stop_delay;
-            #SEND {stop}
+            #SEND {zatrzymaj woz}
         }
         {
             nav_woz_arrival
@@ -248,7 +248,7 @@
     };
     #IF {$ark_driving == 1 || ("$nav_mode" == "woz" && "$nav_phase" == "moving")}
     {
-        #SEND {stop};
+        #SEND {zatrzymaj woz};
         #VARIABLE {nav_wait_old} {1}
     };
     nav_launch $nav_request_mode $nav_request_key $nav_request_delay $nav_wait_old
