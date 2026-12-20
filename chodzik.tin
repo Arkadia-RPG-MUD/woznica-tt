@@ -408,7 +408,7 @@
 #ALIAS {/idz_stop} {/stop}
 #ALIAS {/woz_stop}
 {
-    #IF {"$nav_mode" != "woz" && $ark_driving == 0} {#SEND {stop}};
+    #IF {"$nav_mode" != "woz" && $ark_driving == 0} {#SEND {zatrzymaj woz}};
     /stop
 }
 #ALIAS {/chodzik_status}
