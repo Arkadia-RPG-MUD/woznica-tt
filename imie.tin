@@ -1,0 +1,140 @@
+#NOP Imie aktywnej postaci oraz lokalny slownik pelnych odmian.;
+#VARIABLE {ark_name_version} {0.4.3}
+#SCRIPT {ark_names_file} {test -f imiona.tin && echo 1 || echo 0}
+#IF {"$ark_names_file[1]" == "1"} {#CLASS {ark_names} READ {imiona.tin}}
+
+#ALIAS {ark_name_clear_forms}
+{
+    #VARIABLE {imie_mianownik} {$imie};
+    #VARIABLE {imie_dopelniacz} {};
+    #VARIABLE {imie_celownik} {};
+    #VARIABLE {imie_biernik} {};
+    #VARIABLE {imie_narzednik} {};
+    #VARIABLE {imie_miejscownik} {}
+}
+
+#ALIAS {ark_name_reset}
+{
+    #UNTICKER {ark_self_timer};
+    #UNTICKER {ark_decl_timer};
+    #VARIABLE {ark_char_data} {};
+    #VARIABLE {ark_name_key} {};
+    #VARIABLE {ark_name_asked} {0};
+    #VARIABLE {ark_name_self} {0};
+    #VARIABLE {ark_decl_active} {0};
+    #VARIABLE {ark_decl} {};
+    #VARIABLE {imie} {};
+    ark_name_clear_forms
+}
+ark_name_reset
+
+#ALIAS {ark_name_load}
+{
+    #VARIABLE {imie} {$imiona[$ark_name_key][mianownik]};
+    #VARIABLE {imie_mianownik} {$imie};
+    #VARIABLE {imie_dopelniacz} {$imiona[$ark_name_key][dopelniacz]};
+    #VARIABLE {imie_celownik} {$imiona[$ark_name_key][celownik]};
+    #VARIABLE {imie_biernik} {$imiona[$ark_name_key][biernik]};
+    #VARIABLE {imie_narzednik} {$imiona[$ark_name_key][narzednik]};
+    #VARIABLE {imie_miejscownik} {$imiona[$ark_name_key][miejscownik]}
+}
+
+#ALIAS {ark_name_identify}
+{
+    #FORMAT {ark_name_new} {%l} {%1};
+    #IF {"$ark_name_new" == "$ark_name_key"} {#RETURN};
+    #VARIABLE {ark_decl_active} {0};
+    #VARIABLE {ark_name_key} {$ark_name_new};
+    #FORMAT {imie} {%n} {%1};
+    ark_name_clear_forms;
+    #IF {&{imiona[$ark_name_key][miejscownik]}}
+    {
+        ark_name_load
+    }
+    {
+        #SEND {odmien $ark_name_key}
+    }
+}
+
+#ALIAS {ark_name_gmcp}
+{
+    #VARIABLE {ark_name_ok} {0};
+    #IF {&{ark_char_data[name]}}
+    {
+        #REGEX {$ark_char_data[name]} {^{[a-zA-ZĄąĆćĘęŁłŃńÓóŚśŹźŻż-]+}$} {#VARIABLE {ark_name_ok} {1}}
+    };
+    #IF {$ark_name_ok == 1}
+    {
+        ark_name_identify $ark_char_data[name]
+    };
+    #ELSEIF {"$ark_name_key" == "" && $ark_name_asked == 0}
+    {
+        #VARIABLE {ark_name_asked} {1};
+        #SEND {ob siebie}
+    }
+}
+
+#NOP Rozpoznaj linie z imieniem tylko po naglowku wlasnego opisu.;
+#ACTION {^{[ >]*Jestes .+, znan(?:ym|a|ą) jako: *}$}
+{
+    #VARIABLE {ark_name_self} {1};
+    #UNTICKER {ark_self_timer};
+    #DELAY {ark_self_timer} {#VARIABLE {ark_name_self} {0}} {2}
+}
+#ACTION {^{[ >]*}{[a-zA-ZĄąĆćĘęŁłŃńÓóŚśŹźŻż-]+}{, [^.!?]+[.] *}$}
+{
+    #IF {$ark_name_self == 1}
+    {
+        #VARIABLE {ark_name_self} {0};
+        #UNTICKER {ark_self_timer};
+        ark_name_identify %2
+    }
+}
+
+#NOP Kazdy naglowek konczy poprzednia odmiane, rowniez przy badaniu NPC.;
+#ACTION {^{[ >]*}{[a-zA-ZĄąĆćĘęŁłŃńÓóŚśŹźŻż -]+}{ odmienia sie nastepujaco: *}$}
+{
+    #VARIABLE {ark_decl_active} {0};
+    #VARIABLE {ark_decl} {};
+    #UNTICKER {ark_decl_timer};
+    #FORMAT {ark_decl_name} {%l} {%2};
+    #IF {"$ark_name_key" != "" && "$ark_decl_name" == "$ark_name_key"}
+    {
+        #VARIABLE {ark_decl_active} {1};
+        #DELAY {ark_decl_timer} {#VARIABLE {ark_decl_active} {0}} {5}
+    }
+}
+#ACTION {^{[ >]*}{Mianownik|Dopelniacz|Celownik|Biernik|Narzednik|Miejscownik}{: +}{[a-zA-ZĄąĆćĘęŁłŃńÓóŚśŹźŻż-]+}{[,.] *}$}
+{
+    #IF {$ark_decl_active == 1} {ark_name_form %2 %4}
+}
+#ALIAS {ark_name_form}
+{
+    #FORMAT {ark_case} {%l} {%1};
+    #VARIABLE {ark_decl[$ark_case]} {%2};
+    #IF {"$ark_case" != "miejscownik"} {#RETURN};
+    #VARIABLE {ark_decl_active} {0};
+    #UNTICKER {ark_decl_timer};
+    #IF {&ark_decl[] != 6} {#RETURN};
+    #FORMAT {ark_decl_name} {%l} {$ark_decl[mianownik]};
+    #IF {"$ark_decl_name" != "$ark_name_key"} {#RETURN};
+    #CLASS {ark_names} OPEN;
+    #VARIABLE {imiona[$ark_name_key]} {$ark_decl};
+    #CLASS {ark_names} CLOSE;
+    ark_name_load;
+    #CLASS {ark_names} WRITE {imiona.tin};
+    #SHOWME {[Imie] Odczytano odmiane imienia $imie. Podglad /imie.}
+}
+
+#ALIAS {/imie}
+{
+    #IF {"%0" == "odswiez"}
+    {
+        #IF {"$ark_name_key" == ""} {#SEND {ob siebie}} {#SEND {odmien $ark_name_key}};
+        #RETURN
+    };
+    #IF {"$imie" == ""} {#SHOWME {[Imie] Nie znam jeszcze imienia. Wpisz /imie odswiez.};#RETURN};
+    #SHOWME {[Imie] Mianownik $imie | Dopelniacz $imie_dopelniacz | Celownik $imie_celownik};
+    #SHOWME {[Imie] Biernik $imie_biernik | Narzednik $imie_narzednik | Miejscownik $imie_miejscownik};
+    #IF {"$imie_miejscownik" == ""} {#SHOWME {[Imie] Brak pelnej odmiany. Wpisz /imie odswiez.}}
+}

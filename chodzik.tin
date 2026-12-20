@@ -1,4 +1,5 @@
-#NOP --- Chodzik pieszy i wozowy 0.4.2 ---;
+#NOP --- Chodzik pieszy i wozowy 0.4.3 ---;
+#VARIABLE {nav_version} {0.4.3}
 #MESSAGE {TICKER} {OFF}
 #MESSAGE {DELAY} {OFF}
 #VARIABLE {nav_mode} {idle}
@@ -24,6 +25,7 @@
 #ALIAS {nav_reset}
 {
     #UNTICKER {nav_board_timer};
+    #UNTICKER {nav_board_alt_timer};
     #VARIABLE {nav_board_target} {0};
     #VARIABLE {nav_board_retried} {0};
     #UNTICKER {nav_next_timer};
@@ -178,7 +180,7 @@
 }
 
 #NOP Kazde nowe zlecenie ma wlasny cykl zatrzymania, synchronizacji i planowania.;
-#ALIAS {nav_begin %1 %2 %3 %4}
+#ALIAS {nav_route_request %1 %2 %3 %4}
 {
     #VARIABLE {nav_request_mode} {%1};
     #VARIABLE {nav_request_key} {%2};
@@ -225,6 +227,14 @@
         nav_plan;
         #RETURN
     };
+    #NOP Oczekuj na to samo potwierdzenie, nawet gdy uzytkownik zmienia cel.;
+    #IF {"$nav_phase" == "boarding" && "$nav_request_mode" == "woz"}
+    {
+        #VARIABLE {nav_board_target} {$nav_request_key};
+        #VARIABLE {nav_last_target} {$nav_request_key};
+        #SHOWME {[Woz] Nadal czekam na zajecie miejsca. Cel $nav_board_target.};
+        #RETURN
+    };
     #VARIABLE {nav_wait_old} {0};
     #VARIABLE {nav_old_expected} {0};
     #IF {"$nav_phase" == "moving"}
@@ -233,21 +243,27 @@
         #VARIABLE {nav_old_mask} {$nav_steps[$nav_index][mask]};
         #VARIABLE {nav_wait_old} {1}
     };
-    #IF {"$nav_mode" == "woz" || $ark_driving == 1 || "$nav_request_mode" == "woz"}
+    #IF {$ark_driving == 1 || ("$nav_mode" == "woz" && "$nav_phase" == "moving")}
     {
-        #IF {"$nav_phase" != "seated"} {#SEND {stop}};
+        #SEND {stop};
         #VARIABLE {nav_wait_old} {1}
     };
+    nav_launch $nav_request_mode $nav_request_key $nav_request_delay $nav_wait_old
+}
+
+#NOP Wspolny start po walidacji celu lub po potwierdzonym siadaniu.;
+#ALIAS {nav_launch %1 %2 %3 %4}
+{
     nav_reset;
     ark_clear_motion;
-    #VARIABLE {nav_requested_mode} {$nav_request_mode};
-    #VARIABLE {nav_target} {$nav_request_key};
-    #VARIABLE {nav_requested_delay} {$nav_request_delay};
+    #VARIABLE {nav_requested_mode} {%1};
+    #VARIABLE {nav_target} {%2};
+    #VARIABLE {nav_requested_delay} {%3};
     #VARIABLE {nav_preview} {0};
     #VARIABLE {nav_mode} {$nav_requested_mode};
     #VARIABLE {nav_phase} {settle};
     #VARIABLE {nav_sync_exact} {0};
-    #IF {$nav_wait_old == 1}
+    #IF {%4 == 1}
     {
         #DELAY {nav_query_timer} {nav_sync_query} {$nav_sync_grace}
     }
@@ -345,19 +361,19 @@
         #RETURN
     };
     #IF {"$nav_idz_delay" == ""} {#VARIABLE {nav_idz_delay} {$nav_foot_delay}};
-    nav_begin idz $nav_idz_target 0 $nav_idz_delay
+    nav_route_request idz $nav_idz_target 0 $nav_idz_delay
 }
 #ALIAS {/woz}
 {
     #IF {"%0" == ""} {#SHOWME {Uzycie: /woz ID|internal_id|SKROT};#RETURN};
-    nav_begin woz %1 0 0
+    nav_route_request woz %1 0 0
 }
-#ALIAS {/idz_trasa} {nav_begin idz %1 1 0}
-#ALIAS {/woz_trasa} {nav_begin woz %1 1 0}
+#ALIAS {/idz_trasa} {nav_route_request idz %1 1 0}
+#ALIAS {/woz_trasa} {nav_route_request woz %1 1 0}
 
 #ALIAS {/dalej}
 {
-    #IF {"$nav_last_mode" == "idle" || $nav_last_target == 0}
+    #IF {"$nav_last_mode" == "idle" || "$nav_last_target" == "0"}
     {
         #SHOWME {[Chodzik] Brak poprzedniego celu.};
         #RETURN
@@ -368,7 +384,7 @@
         #IF {"$nav_last_mode" != "idz" || "%2" != ""} {#SHOWME {Czas obowiazuje tylko pieszo. Uzycie: /dalej [CZAS]};#RETURN};
         #VARIABLE {nav_dalej_delay} {%1}
     };
-    nav_begin $nav_last_mode $nav_last_target 0 $nav_dalej_delay
+    nav_route_request $nav_last_mode $nav_last_target 0 $nav_dalej_delay
 }
 
 #ALIAS {nav_change_walk_pace}
@@ -397,6 +413,7 @@
 }
 #ALIAS {/chodzik_status}
 {
+    #IF {"$nav_phase" == "boarding"} {#SHOWME {[Chodzik] Czekam na zajecie miejsca. Cel $nav_board_target.};#RETURN};
     #SHOWME {[Chodzik] Tryb $nav_mode | stan $nav_phase | lokacja $room_id | cel $nav_plan_target | krok $nav_index/$nav_plan_n};
     #IF {"$nav_mode" == "idz" || ("$nav_mode" == "idle" && "$nav_last_mode" == "idz")}
     {

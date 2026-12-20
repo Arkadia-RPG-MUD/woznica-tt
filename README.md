@@ -1,25 +1,63 @@
-# Woźnica 0.4.2 dla TinTin++
+# Woźnica 0.4.3 dla TinTin++
 
-## Aktualizacja z wersji 0.4.1
+## Aktualizacja z wersji 0.4.2
 
-Zamknij klienta, rozpakuj aktualizację do katalogu wersji 0.4.1 i zastąp
-pliki programu. Archiwum aktualizacji nie zawiera `run.tin`, `PLIK.tin`,
-`skroty.tin` ani `woz_routes.lua`. Uruchom program przez `tt++ run.tin`.
+Zamknij TinTin++, rozpakuj archiwum aktualizacji w katalogu z używanym
+`run.tin` i zastąp pliki programu. Z tego samego katalogu uruchom
+`tt++ run.tin`. Polecenie `/wersja` powinno pokazać 0.4.3 dla programu
+oraz modułów chodzika, pojazdu i imienia.
 
-## Automatyczne siadanie przy odmowie wyjazdu
+Aktualizacja zachowuje `run.tin`, `PLIK.tin`, `skroty.tin`, `woz_routes.lua`
+i lokalny plik `imiona.tin`. Pełną paczkę rozpakuj w osobnym katalogu.
+Jeśli nadal widzisz „Trasa juz trwa. Najpierw /stop.”, sprawdź, czy
+własne skrypty nie wczytują starego `chodzik.tin`. Taki komunikat występował
+w 0.3.2. Możesz wyszukać go w katalogu gry poleceniem powłoki
+`grep -rnF --include='*.tin' 'Trasa juz trwa' .`.
 
-Jeżeli po `/woz noviw` gra poprosi o zajęcie miejsca, skrypt wstrzyma
-jazdę i wyśle po kolei `usiadz w bryczce` i `usiadz na wozie`. Dopiero
-potwierdzenie `Siadasz w ... bryczce.` lub `Siadasz na ... wozie.` uruchomi
-ponownie `/woz` do zapamiętanego ID. Dla skrótu `noviw` jest to 836.
-Program odświeży pozycję przez GMCP i obliczy trasę od bieżącej lokacji.
+## Wznowienie jazdy po zajęciu miejsca
 
-Podwójne potwierdzenie nie powtarza wyjazdu. Przy braku potwierdzenia
-przez `nav_timeout_seconds` (domyślnie 10 s) lub ponownej odmowie przed
-ruszeniem automat rezygnuje z dalszych prób. Po sprawdzeniu pojazdu
-użyj `/dalej`. Polecenia `/stop` i `/woz_stop`, zsiadanie, rozłączenie
-i rozpoczęcie nowej trasy anulują oczekujące wznowienie. Samo siadanie
-poza oczekiwaniem nie uruchamia jazdy.
+Gdy gra po `/woz gar` prosi o zajęcie miejsca w bryczce, automat wysyła
+`usiadz w bryczce`. W przypadku wozu zaczyna od `usiadz na wozie`. Po 1,5 s
+bez potwierdzenia próbuje drugiego pojazdu. Komunikat `Siadasz w ... bryczce.`
+lub `Siadasz na ... wozie.` anuluje oczekiwanie i ponawia planowanie trasy
+bezpośrednio od aktualnej pozycji. Automat pyta o GMCP, a w razie braku
+odpowiedzi korzysta z mapy.
+
+Podczas oczekiwania kolejne `/woz CEL` zmienia cel tej samej próby.
+Drugie potwierdzenie nie powtarza wyjazdu. Polecenia `/stop`, `/woz_stop`,
+nowa trasa piesza, zsiadanie i rozłączenie anulują oczekiwanie. Po upływie
+`nav_timeout_seconds` (domyślnie 10 s) albo po powtórnej odmowie przed
+ruszeniem sprawdź pojazd i wpisz `/dalej`.
+
+## Imię postaci i odmiana
+
+Po zalogowaniu skrypt odczytuje `Char.Info.name` z GMCP. Jeśli w pakiecie
+brakuje imienia, wysyła `ob siebie` i rozpoznaje imię po własnym opisie.
+Przy pierwszym rozpoznaniu postaci pyta grę o `odmien IMIE`. Zapisuje komplet
+sześciu form w lokalnym pliku `imiona.tin`, osobno dla każdej postaci.
+Przy kolejnym logowaniu wczytuje zapisane formy. Odmiana NPC i niepełne
+odpowiedzi nie zastępują zapisanych danych.
+
+- `/imie` wyświetla znane formy.
+- `/imie odswiez` ponawia odczyt z gry, np. po niepełnej odpowiedzi.
+- `$imie` jest dostępne od chwili ustalenia imienia. Pozostałe przypadki
+  uzupełniają się po otrzymaniu odmiany lub odczycie pliku.
+
+| Zmienna | Przykładowa wartość |
+| --- | --- |
+| `$imie`, `$imie_mianownik` | Siemowit |
+| `$imie_dopelniacz` | Siemowita |
+| `$imie_celownik` | Siemowitowi |
+| `$imie_biernik` | Siemowita |
+| `$imie_narzednik` | Siemowitem |
+| `$imie_miejscownik` | Siemowicie |
+
+Przykład reklamy w `PLIK.tin`
+
+    #VARIABLE {rek_tekst} {Szybkie przewozy w dowolne miejsce! Uslugi $imie_dopelniacz!}
+
+Po sprawdzeniu form poleceniem `/imie` wpisz `/rek on`. TinTin++ podstawia
+zmienne podczas odczytu pliku. Po zmianie form ponownie wpisz `/rek on`.
 
 ## Gdzie został wóz?
 
@@ -75,7 +113,7 @@ Hasło przechowywane jest w pliku jawnym tekstem. Połączenie Telnet na porcie
 
 Oba tryby przyjmują ID, internal_id lub skrót. Możesz zmienić cel również
 w trakcie ruchu. Kolejne prawidłowe `/idz` lub `/woz` kasuje oczekujące
-polecenia starej trasy. Wóz dostaje `stop`. Program pyta o Room.Info,
+polecenia starej trasy. Jadący wóz dostaje `stop`. Program pyta o Room.Info,
 po czym wylicza trasę z potwierdzonego ID. Gdy nie ma odpowiedzi lub
 dopasowania, korzysta z ostatniej pozycji na mapie i informuje o tym.
 Jeśli oba źródła są puste, automat czeka na ponowne polecenie po lokalizacji.
@@ -195,6 +233,7 @@ W katalogu z plikami projektu wykonaj `npm ci`, potem
 Przy porównaniu wykorzystano skrypty Arkadii z katalogu arkadia-master,
 w szczególności mapper/map.lua, mapper/core.lua, mapper/walker.lua,
 mapper/walk_cmd.lua, mapper.lua i trigger jedziesz-wozem w Arkadia.xml.
-W wersji 0.4.2 sprawdzono offline w TinTin++ 2.02.20 reakcję na odmowę
-wyjazdu dla trasy 3146 → 836, oba potwierdzenia siadania, ponowną odmowę,
-podwójne potwierdzenie i anulowanie przez /stop. Nie łączono się z serwerem gry.
+W wersji 0.4.3 sprawdzono offline w TinTin++ 2.02.20 powtórzenie
+`/woz gar` na trasie 836 → 54, potwierdzenia siadania w obu pojazdach,
+zmianę celu, anulowanie, odczyt sześciu form imienia i ponowne wczytanie
+lokalnego zapisu. Test nie obejmował połączenia z serwerem gry.

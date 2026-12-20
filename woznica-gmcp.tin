@@ -1,4 +1,4 @@
-#NOP Woznica 0.4.2 - logowanie, GMCP, mapa Arkadii (TinTin++).;
+#NOP Woznica 0.4.3 - logowanie, GMCP, mapa Arkadii (TinTin++).;
 #NOP Uruchamiaj przez run.tin. Dane logowania sa tylko w run.tin.;
 #MESSAGE {VARIABLE} {OFF}
 
@@ -23,11 +23,26 @@
 #VARIABLE {room_state} {start}
 #VARIABLE {room_raw} {brak danych}
 
+#VARIABLE {ark_version} {0.4.3}
+#VARIABLE {nav_version} {brak}
+#VARIABLE {ark_vehicle_version} {brak}
+#VARIABLE {ark_name_version} {brak}
 #READ {chodzik.tin}
 #READ {mapper.tin}
 #READ {woz.tin}
 #READ {pojazd.tin}
 #READ {post-walk.tin}
+#READ {imie.tin}
+
+#ALIAS {/wersja}
+{
+    #SHOWME {[Woznica] $ark_version | chodzik $nav_version | pojazd $ark_vehicle_version | imie $ark_name_version}
+}
+#IF {"$nav_version" != "$ark_version" || "$ark_vehicle_version" != "$ark_version" || "$ark_name_version" != "$ark_version"}
+{
+    /wersja;
+    #SHOWME {<138>[Woznica] Niezgodne pliki. Sprawdz katalog, rozpakuj cala aktualizacje i uruchom ponownie tt++ run.tin.<088>}
+}
 
 #NOP --- Mapa ---;
 #ALIAS {arkadia_load_map}
@@ -163,6 +178,7 @@
     nav_reset;
     ark_clear_motion;
     #VARIABLE {ark_seat} {nieznany};
+    ark_name_reset;
     #VARIABLE {rek_enabled} {0};
     arkadia_load_map;
     nav_load_shortcuts;
@@ -203,6 +219,7 @@
     nav_reset;
     ark_clear_motion;
     #VARIABLE {ark_seat} {nieznany};
+    ark_name_reset;
     #VARIABLE {rek_enabled} {0};
     #VARIABLE {room_id} {0};
     #VARIABLE {room_state} {rozlaczono}
@@ -220,6 +237,7 @@
 {
     #VARIABLE {login_pending} {0};
     #SHOWME {<118>[Arkadia] Postac zalogowana (Char.Info).<088>};
+    ark_name_gmcp;
     #SEND {\xFF\xFA\xC9Room.Info\xFF\xF0\}
 }
 
@@ -227,7 +245,7 @@
 {
     #VARIABLE {generic_gmcp_seen} {1};
     #FORMAT {gmcp_module} {%l} {%0};
-    #IF {"$gmcp_module" == "char.info"} {arkadia_char_info};
+    #IF {"$gmcp_module" == "char.info"} {#VARIABLE {ark_char_data} {%1};arkadia_char_info};
     #IF {"$gmcp_module" == "room.info"}
     {
         #VARIABLE {room_data} {%1};
@@ -257,11 +275,11 @@
 }
 #EVENT {IAC SB GMCP char.info IAC SE}
 {
-    #IF {$generic_gmcp_seen == 0} {arkadia_char_info}
+    #IF {$generic_gmcp_seen == 0} {#VARIABLE {ark_char_data} {%0};arkadia_char_info}
 }
 #EVENT {IAC SB GMCP Char.Info IAC SE}
 {
-    #IF {$generic_gmcp_seen == 0} {arkadia_char_info}
+    #IF {$generic_gmcp_seen == 0} {#VARIABLE {ark_char_data} {%0};arkadia_char_info}
 }
 
 #ALIAS {/lokacja}

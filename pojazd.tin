@@ -1,13 +1,14 @@
 #NOP Pozycja postaci wzgledem pojazdu jest niezalezna od tego, czy woz jedzie.;
+#VARIABLE {ark_vehicle_version} {0.4.3}
 #VARIABLE {ark_seat} {nieznany}
 
 #VARIABLE {nav_board_target} {0}
 #VARIABLE {nav_board_retried} {0}
 
 #NOP Odmowa musi dotyczyc polecenia jazdy z aktywnego automatu.;
-#ACTION {^{[ >]*Zanim wydasz rozkaz wyruszenia, lepiej (?:usiadz|usiądź) (?:w|na) (?:[^.!?]+ )?(?:bryczce|wozie)[.!]? *}$}
+#ACTION {^{[ >]*Zanim wydasz rozkaz wyruszenia, lepiej (?:usiadz|usiądź) (?:w|na) (?:[^.!?]+ )?}{bryczce|wozie}{[.!]? *}$}
 {
-    ark_board_required
+    ark_board_required %2
 }
 
 #ALIAS {ark_board_required}
@@ -28,8 +29,16 @@
     #VARIABLE {nav_board_target} {$nav_plan_target};
     #DELAY {nav_board_timer} {ark_board_timeout} {$nav_timeout_seconds};
     #SHOWME {[Woz] Czekam na potwierdzenie zajecia miejsca. Cel $nav_board_target.};
-    #SEND {usiadz w bryczce};
-    #SEND {usiadz na wozie}
+    #NOP Najpierw wskazany pojazd. Druga proba tylko przy braku potwierdzenia.;
+    #VARIABLE {ark_board_first} {%1};
+    #DELAY {nav_board_alt_timer} {ark_board_alternate} {1.5};
+    #IF {"$ark_board_first" == "wozie"} {#SEND {usiadz na wozie}} {#SEND {usiadz w bryczce}}
+}
+
+#ALIAS {ark_board_alternate}
+{
+    #IF {"$nav_mode" != "woz" || "$nav_phase" != "boarding"} {#RETURN};
+    #IF {"$ark_board_first" == "wozie"} {#SEND {usiadz w bryczce}} {#SEND {usiadz na wozie}}
 }
 
 #ALIAS {ark_board_timeout}
@@ -44,14 +53,19 @@
 #ALIAS {ark_board}
 {
     #VARIABLE {ark_seat} {%1};
-    #IF {"$nav_mode" != "woz" || "$nav_phase" != "boarding" || $nav_board_target < 1} {#RETURN};
-    #UNTICKER {nav_board_timer};
-    #NOP Zuzyj oczekiwanie przed ponowieniem. Drugi komunikat siadania nie uruchomi trasy.;
-    #VARIABLE {nav_phase} {seated};
+    #IF {"$nav_mode" != "woz" || "$nav_phase" != "boarding" || "$nav_board_target" == "0"} {#RETURN};
+    #IF {"$nav_version" != "$ark_vehicle_version"}
+    {
+        nav_reset;
+        #SHOWME {[Woz] Niezgodny chodzik.tin. Sprawdz /wersja i uruchom klienta ponownie.};
+        #RETURN
+    };
+    #NOP Zapisz cel przed resetem. Nie uruchamiaj ponownie publicznego aliasu /woz.;
     #VARIABLE {ark_retry_destination} {$nav_board_target};
-    #SHOWME {[Woz] Potwierdzono zajecie miejsca. Wznawiam /woz $ark_retry_destination.};
-    /woz $ark_retry_destination;
-    #IF {"$nav_mode" == "woz"} {#VARIABLE {nav_board_retried} {1}}
+    #VARIABLE {nav_old_expected} {0};
+    #SHOWME {[Woz] Potwierdzono zajecie miejsca. Wznawiam jazde do $ark_retry_destination.};
+    nav_launch woz $ark_retry_destination 0 0;
+    #VARIABLE {nav_board_retried} {1}
 }
 
 #ALIAS {ark_dismount}
