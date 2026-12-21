@@ -18,6 +18,35 @@ własne skrypty nie wczytują starego `chodzik.tin`. Taki komunikat występował
 w 0.3.2. Możesz wyszukać go w katalogu gry poleceniem powłoki
 `grep -rnF --include='*.tin' 'Trasa juz trwa' .`.
 
+## Panele i mysz
+
+Na terminalu o szerokości co najmniej 78 kolumn (i dostatecznej wysokości)
+po prawej znajdują się Kondycje, Mapa i Rozmowy. Na mniejszych ekranach
+panele są dostępne jako zakładki nad tekstem gry.
+
+- Kondycje: aktualne istoty na lokacji, HP w skali 1–7, oznaczenia
+  własnej postaci (@), lidera (L), drużyny (+), wroga (!) i pozostałych (-).
+  Kliknięcie wiersza wysyła `obejrzyj ob_ID`. Kółko przewija listę.
+- Mapa: kliknięcie lokacji wskazuje jej ID; kliknięcie `[Idz]` lub `[Woz]`
+  uruchamia istniejący chodzik z wybranym celem.
+- Rozmowy: komunikaty GMCP typu `comm` i `emotes`, zachowane w historii
+  ostatnich 100 wierszy. Kółko przewija historię, nagłówek wraca do najnowszych.
+  Tekst gry z GMCP nadal przechodzi przez istniejące triggery oraz główne
+  okno gry. Wymaga programu `base64` z systemu Linux. Gdy go brakuje, zwykłe
+  komunikaty gry pozostają w głównym oknie i osobna historia nie jest aktywna.
+
+| Komenda | Działanie |
+| --- | --- |
+| `/mysz on`, `/mysz off` | Włączenie lub wyłączenie obsługi myszy w terminalu |
+| `/okno kondycje`, `/okno mapa`, `/okno rozmowy` | Wybór zakładki na wąskim ekranie |
+| `/rozmowy` | Powrót do najnowszych rozmów |
+| `/rozmowy gora`, `/rozmowy dol` | Przewijanie historii |
+| `/mapa off`, `/mapa on` | Ukrycie lub pokazanie mapy |
+
+Mysz wymaga terminala obsługującego raportowanie zdarzeń myszy. Domyślnie
+jest włączona. W prywatnym `run.tin`, przed wczytaniem `woznica-gmcp.tin`,
+można ustawić `#VARIABLE {arkadia_mouse} {0}`, aby wyłączyć ją przy starcie.
+
 ## Pasek stanu postaci
 
 Nad wierszem poleceń widać dane z GMCP `Char.State`. Przy szerokości
@@ -27,7 +56,10 @@ do kolejnych rzędów. Pasek działa również przy `/mapa off`.
 
 Liczby w nawiasach oznaczają bieżącą wartość i maksimum w skali Mudleta.
 Kondycja (`HP`) mieści się w przedziale 1–7. Znak `?` oznacza brak odczytu
-lub nieznane maksimum. Częściowy pakiet GMCP zmienia tylko przesłane pola.
+lub nieznane maksimum. Częściowy pakiet GMCP zmienia tylko przesłane pola. Ostatni rząd pokazuje
+`Room.Info.id` i `Room.Info.name`. Przy braku tych pól w pakiecie pojawia
+się znak zapytania, a jeśli dostępne, dodatkowo lokalny numer mapy i obszar
+z `Room.Info.map.name`.
 
 ## Wznowienie jazdy po zajęciu miejsca
 

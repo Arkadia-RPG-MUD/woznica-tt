@@ -83,7 +83,7 @@ ark_bar_reset
     #LOCAL {line} {};
     #LOCAL {column} {0};
     #LOCAL {row} {};
-    #MATH {row} {-1 - $ark_bar_rows};
+    #MATH {row} {-2 - $ark_bar_rows};
     #LOCAL {key} {};
     #FOREACH {$ark_bar_order} {key}
     {
@@ -91,39 +91,35 @@ ark_bar_reset
         #MATH {column} {$column + 1};
         #IF {$column == $ark_bar_columns || "$key" == "form"}
         {
-            #SHOWME {$line} {$row};
+            #LINE IGNORE {#SHOWME {$line} {$row}};
             #LOCAL {line} {};
             #LOCAL {column} {0};
             #MATH {row} {$row + 1}
         }
-    }
+    };
+    ark_room_draw
 }
 
-#NOP Mapa zajmuje gorne wiersze. Ostatni wiersz terminala nalezy do edytora polecen.;
+#ALIAS {ark_room_draw}
+{
+    #IF {!$ark_bar_online || !$ark_bar_rows} {#RETURN};
+    #LOCAL {text} {};
+    #LOCAL {location} {ID: $ui_room_id | $ui_room_name};
+    #IF {"$ui_room_id" == "?" && $room_id > 0}
+    {
+        #LOCAL {location} {ID GMCP: ? | Mapa: $room_id | $ui_room_name}
+    };
+    #IF {"$ui_room_name" == "?" && "$ui_room_area" !== "?"}
+    {
+        #LOCAL {location} {$location | Obszar: $ui_room_area}
+    };
+    #FORMAT {text} {%.${ui_cols}s} {<088>$location};
+    #LINE IGNORE {#SHOWME {$text} {-2}}
+}
+
 #ALIAS {ark_bar_layout}
 {
-    #IF {$ark_bar_online == 0} {#RETURN};
-    #LOCAL {width} {0};
-    #LOCAL {height} {0};
-    #SCREEN GET COLS width;
-    #SCREEN GET ROWS height;
-    #MATH {ark_bar_columns} {$width / 13};
-    #IF {$ark_bar_columns > 5} {#VARIABLE {ark_bar_columns} {5}};
-    #IF {$ark_bar_columns < 1} {#VARIABLE {ark_bar_columns} {1}};
-    #MATH {ark_bar_rows} {(9 + $ark_bar_columns - 1) / $ark_bar_columns};
-    #IF {$height < $ark_bar_rows + 3} {#VARIABLE {ark_bar_rows} {0}};
-    #LOCAL {top} {0};
-    #IF {$map_ready == 1 && $arkadia_show_map == 1}
-    {
-        #LOCAL {top} {$arkadia_map_rows};
-        #IF {$top > $height - $ark_bar_rows - 3} {#MATH {top} {$height - $ark_bar_rows - 3}};
-        #IF {$top < 2} {#LOCAL {top} {0}}
-    };
-    #SPLIT {$top} {$ark_bar_rows};
-    #IF {$map_ready == 1}
-    {
-        #IF {$top > 0} {#LINE QUIET {#MAP FLAG VTMAP ON}} {#LINE QUIET {#MAP FLAG VTMAP OFF}}
-    }
+    #IF {$ark_bar_online} {ui_layout}
 }
 
 #EVENT {SCREEN SPLIT} {ark_bar_draw}

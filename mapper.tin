@@ -59,6 +59,7 @@
         #MAP GET ROOMID room_internal
     };
     #VARIABLE {room_state} {$ark_source};
+    #IF {"$ui_room_id" == "?"} {ark_room_draw};
     #IF {"$ark_source" == "gmcp"} {#VARIABLE {room_hash} {$room_new_hash}} {#VARIABLE {room_hash} {brak}};
     #IF {$ark_previous == $room_id} {#RETURN};
     #SHOWME {<118>[Mapa] ID: $room_id | $room_internal | $room_state<088>};
@@ -217,6 +218,7 @@
 #NOP Odczyt GMCP ma pierwszenstwo. Ze wspolrzednych rysunku nie wyliczamy hasha.;
 #ALIAS {arkadia_room_info}
 {
+    ui_rooms;
     #VARIABLE {room_new_id} {0};
     #VARIABLE {room_new_hash} {brak};
     #IF {&{room_data[map][x]} && &{room_data[map][y]} && &{room_data[map][name]}}

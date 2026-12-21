@@ -1,0 +1,428 @@
+#NOP Panele Arkadii. Geometria w komorkach terminala, od 1.;
+#IF {!&{arkadia_mouse}} {#VARIABLE {arkadia_mouse} {1}}
+#VARIABLE {ui_tab} {kondycje}
+#VARIABLE {ui_mode} {off}
+
+#ALIAS {ui_reset}
+{
+    #VARIABLE {ui_objects} {};
+    #VARIABLE {ui_nums} {};
+    #VARIABLE {ui_present} {};
+    #VARIABLE {ui_row_ids} {};
+    #VARIABLE {ui_self} {0};
+    #VARIABLE {ui_cond_skip} {0};
+    #VARIABLE {ui_history} {};
+    #VARIABLE {ui_last} {0};
+    #VARIABLE {ui_first} {1};
+    #VARIABLE {ui_chat_end} {0};
+    #VARIABLE {ui_chat_skip} {0};
+    #VARIABLE {ui_goal} {0};
+    #VARIABLE {ui_room_name} {?};
+    #VARIABLE {ui_room_id} {?};
+    #VARIABLE {ui_cond_head} {0};
+    #VARIABLE {ui_map_head} {0};
+    #VARIABLE {ui_chat_head} {0}
+}
+ui_reset
+
+#NOP Nie uruchamiaj akcji gry drugi raz przy malowaniu panelu.;
+#ALIAS {ui_line}
+{
+    #LOCAL {out} {};
+    #FORMAT {out} {%-${ui_width}.${ui_width}s} {$ui_text};
+    #LINE IGNORE {#SHOWME {$out<088>} {%1} {$ui_left}}
+}
+
+#ALIAS {ui_map_title}
+{
+    #IF {$ui_map_head == 0} {#RETURN};
+    #LOCAL {goal} {-};
+    #IF {$ui_goal > 0} {#LOCAL {goal} {$ui_goal}};
+    #LOCAL {ui_text} {<168>Mapa [Idz] [Woz]  $goal<088>};
+    ui_line {$ui_map_head}
+}
+
+#ALIAS {ui_rooms}
+{
+    #VARIABLE {ui_room_id} {?};
+    #VARIABLE {ui_room_name} {?};
+    #IF {&{room_data[id]} && "$room_data[id]" !== "" && "$room_data[id]" !== "null"} {#VARIABLE {ui_room_id} {$room_data[id]}};
+    #IF {&{room_data[name]} && "$room_data[name]" !== "" && "$room_data[name]" !== "null"} {#VARIABLE {ui_room_name} {$room_data[name]}};
+    #VARIABLE {ui_room_area} {?};
+    #IF {&{room_data[map][name]} && "$room_data[map][name]" !== "" && "$room_data[map][name]" !== "null"} {#VARIABLE {ui_room_area} {$room_data[map][name]}}
+}
+
+#ALIAS {ui_layout}
+{
+    #VARIABLE {ui_chat_skip} {0};
+    #SCREEN GET COLS ui_cols;
+    #SCREEN GET ROWS ui_rows;
+    #MATH {ark_bar_columns} {$ui_cols / 13};
+    #IF {$ark_bar_columns < 1} {#VARIABLE {ark_bar_columns} {1}};
+    #IF {$ark_bar_columns > 5} {#VARIABLE {ark_bar_columns} {5}};
+    #MATH {ark_bar_rows} {(9 + $ark_bar_columns - 1) / $ark_bar_columns};
+    #IF {$ui_rows < $ark_bar_rows + 5} {#VARIABLE {ark_bar_rows} {0}};
+    #LOCAL {bottom} {0};
+    #IF {$ark_bar_rows} {#MATH {bottom} {$ark_bar_rows + 1}};
+    #MATH {ui_end} {$ui_rows - $bottom - 1};
+    #LOCAL {top} {0};
+    #LOCAL {right} {0};
+    #VARIABLE {ui_mode} {off};
+    #VARIABLE {ui_cond_head} {0};
+    #VARIABLE {ui_map_head} {0};
+    #VARIABLE {ui_chat_head} {0};
+    #VARIABLE {ui_left} {1};
+    #VARIABLE {ui_width} {$ui_cols};
+    #IF {$ui_cols >= 78 && $ui_end >= 14}
+    {
+        #VARIABLE {ui_mode} {side};
+        #MATH {right} {$ui_cols / 3};
+        #IF {$right > 52} {#LOCAL {right} {52}};
+        #MATH {ui_left} {$ui_cols - $right + 1};
+        #VARIABLE {ui_width} {$right};
+        #VARIABLE {ui_cond_head} {1};
+        #IF {$arkadia_show_map && $map_ready}
+        {
+            #MATH {ui_map_head} {($ui_end / 4) + 1};
+            #MATH {ui_chat_head} {$ui_end - ($ui_end / 4)};
+            #LOCAL {map_height} {$arkadia_map_rows};
+            #IF {$map_height < 2} {#LOCAL {map_height} {2}};
+            #IF {$ui_chat_head > $ui_map_head + 2 + $map_height} {#MATH {ui_chat_head} {$ui_map_head + 2 + $map_height}};
+            #MATH {ui_cond_end} {$ui_map_head - 1};
+            #MATH {ui_map_end} {$ui_chat_head - 1}
+        }
+        {
+            #MATH {ui_chat_head} {$ui_end / 2 + 1};
+            #MATH {ui_cond_end} {$ui_chat_head - 1}
+        };
+        #VARIABLE {ui_chat_bottom} {$ui_end}
+    };
+    #ELSEIF {$ui_cols >= 27 && $ui_end >= 9}
+    {
+        #VARIABLE {ui_mode} {tabs};
+        #MATH {top} {$ui_end / 2};
+        #IF {$arkadia_map_rows >= 3 && $top > $arkadia_map_rows + 2} {#MATH {top} {$arkadia_map_rows + 2}};
+        #SWITCH {"$ui_tab"}
+        {
+            #CASE {"kondycje"} {#VARIABLE {ui_cond_head} {2};#VARIABLE {ui_cond_end} {$top}};
+            #CASE {"mapa"} {#IF {$arkadia_show_map && $map_ready} {#VARIABLE {ui_map_head} {2};#VARIABLE {ui_map_end} {$top}}};
+            #CASE {"rozmowy"} {#VARIABLE {ui_chat_head} {2};#VARIABLE {ui_chat_bottom} {$top}}
+        }
+    };
+    #LINE QUIET {#SPLIT {$top} {$bottom} {0} {$right}};
+    #IF {$map_ready}
+    {
+        #IF {$ui_map_head}
+        {
+            #LOCAL {start} {};
+            #MATH {start} {$ui_map_head + 1};
+            #LINE QUIET {#MAP OFFSET {$start} {$ui_left} {$ui_map_end} {$ui_cols}};
+            #LINE QUIET {#MAP FLAG VTMAP ON}
+        }
+        {
+            #LINE QUIET {#MAP FLAG VTMAP OFF}
+        }
+    };
+    #IF {"$ui_mode" == "tabs"}
+    {
+        #LOCAL {ui_text} {<168>[Kondycje] [Mapa] [Rozmowy]<088>};
+        ui_line {1};
+        #IF {"$ui_tab" == "mapa" && !$ui_map_head}
+        {
+            #LOCAL {ui_text} {Mapa wylaczona};
+            ui_line {2}
+        }
+    };
+    ui_conditions;
+    ui_map_title;
+    ui_chat;
+    ark_bar_draw
+}
+
+#NOP Objects.Nums to pelna, uporzadkowana lista. Objects.Data zawiera tylko zmiany.;
+#ALIAS {ui_numbers}
+{
+    #VARIABLE {ui_nums} {$ui_packet};
+    #VARIABLE {ui_present} {};
+    #LOCAL {id} {};
+    #LOCAL {index} {};
+    #FOREACH {*ui_nums[]} {index}
+    {
+        #LOCAL {id} {$ui_nums[$index]};
+        #IF {"$id" == "{[1-9][0-9]*}"} {#VARIABLE {ui_present[$id]} {1}}
+    };
+    #FOREACH {*ui_objects[]} {id}
+    {
+        #IF {!&{ui_present[$id]}} {#UNVARIABLE {ui_objects[$id]}}
+    };
+    #VARIABLE {ui_cond_skip} {0};
+    ui_conditions
+}
+
+#ALIAS {ui_data}
+{
+    #LOCAL {id} {};
+    #LOCAL {key} {};
+    #FOREACH {*ui_packet[]} {id}
+    {
+        #IF {"$id" == "{[1-9][0-9]*}"}
+        {
+            #FOREACH {living;avatar;team;team_leader;enemy;attack_num;attack_target;defense_target;hp;desc} {key}
+            {
+                #IF {&{ui_packet[$id][$key]}}
+                {
+                    #VARIABLE {ui_objects[$id][$key]} {$ui_packet[$id][$key]}
+                }
+            }
+        }
+    };
+    ui_conditions
+}
+
+#ALIAS {ui_conditions}
+{
+    #VARIABLE {ui_row_ids} {};
+    #IF {!$ui_cond_head} {#RETURN};
+    #LOCAL {roles} {};
+    #LOCAL {id} {};
+    #LOCAL {role} {};
+    #LOCAL {total} {0};
+    #LOCAL {index} {};
+    #FOREACH {*ui_nums[]} {index}
+    {
+        #LOCAL {id} {$ui_nums[$index]};
+        #IF {"$id" != "{[1-9][0-9]*}" || "$ui_objects[$id][living]" != "{true|1}"} {#CONTINUE};
+        #LOCAL {obj} {$ui_objects[$id]};
+        #LOCAL {target} {$obj[attack_num]};
+        #IF {$id == $ui_self || "$obj[avatar]" == "{true|1}"} {#LOCAL {role} {ja}};
+        #ELSEIF {"$obj[team]" == "{true|1}" || "$obj[team_leader]" == "{true|1}"} {#LOCAL {role} {druzyna}};
+        #ELSEIF {"$obj[enemy]" == "{true|1}"} {#LOCAL {role} {wrog}};
+        #ELSEIF {"$target" == "{[1-9][0-9]*}" && &{ui_present[$target]} && ($target == $ui_self || "$ui_objects[$target][team]" == "{true|1}" || "$ui_objects[$target][avatar]" == "{true|1}")} {#LOCAL {role} {wrog}};
+        #ELSE {#LOCAL {role} {inni}};
+        #MATH {total} {$total + 1};
+        #LOCAL {roles[$id]} {$role}
+    };
+    #LOCAL {slots} {};
+    #MATH {slots} {$ui_cond_end - $ui_cond_head};
+    #IF {$ui_cond_skip > $total - $slots} {#MATH {ui_cond_skip} {$total - $slots}};
+    #IF {$ui_cond_skip < 0} {#VARIABLE {ui_cond_skip} {0}};
+    #LOCAL {ui_text} {<168>Kondycje ($total)<088>};
+    ui_line {$ui_cond_head};
+    #LOCAL {row} {$ui_cond_head};
+    #LOCAL {skip} {$ui_cond_skip};
+    #FOREACH {ja;druzyna;wrog;inni} {role}
+    {
+        #FOREACH {*ui_nums[]} {index}
+        {
+            #LOCAL {id} {$ui_nums[$index]};
+            #IF {"$roles[$id]" != "$role"} {#CONTINUE};
+            #IF {$skip > 0} {#MATH {skip} {$skip - 1};#CONTINUE};
+            #IF {$row >= $ui_cond_end} {#BREAK};
+            #LOCAL {obj} {$ui_objects[$id]};
+            #LOCAL {hp} {?};
+            #LOCAL {colour} {<078>};
+            #IF {"$obj[hp]" == "{[0-6]}"}
+            {
+                #MATH {hp} {$obj[hp] + 1};
+                #IF {$hp <= 3} {#LOCAL {colour} {<118>}};#ELSEIF {$hp <= 5} {#LOCAL {colour} {<138>}};#ELSE {#LOCAL {colour} {<128>}}
+            };
+            #LOCAL {badge} {-};
+            #IF {"$role" == "ja"} {#LOCAL {badge} {@}};
+            #ELSEIF {"$obj[team_leader]" == "{true|1}"} {#LOCAL {badge} {L}};
+            #ELSEIF {"$role" == "druzyna"} {#LOCAL {badge} {+}};
+            #ELSEIF {"$role" == "wrog"} {#LOCAL {badge} {!}};
+            #LOCAL {mark} { };
+            #IF {"$obj[attack_target]" == "{true|1}"} {#LOCAL {mark} {>}};#ELSEIF {"$obj[defense_target]" == "{true|1}"} {#LOCAL {mark} {+}};
+            #LOCAL {desc} {ob_$id};
+            #IF {&{ui_objects[$id][desc]}} {#LOCAL {desc} {$ui_objects[$id][desc]}};
+            #MATH {row} {$row + 1};
+            #VARIABLE {ui_row_ids[$row]} {$id};
+            #LOCAL {ui_text} {${badge}${mark} ${colour}[$hp/7]<088> $desc};
+            ui_line {$row}
+        }
+    };
+    #WHILE {$row < $ui_cond_end}
+    {
+        #MATH {row} {$row + 1};
+        #LOCAL {ui_text} {};
+        ui_line {$row}
+    }
+}
+
+#NOP Historia ma 100 wierszy z gry. Zawijaj do aktualnej szerokosci przy rysowaniu.;
+#ALIAS {ui_history_add}
+{
+    #MATH {ui_last} {$ui_last + 1};
+    #VARIABLE {ui_history[$ui_last]} {$msg};
+    #IF {$ui_last - $ui_first >= 100}
+    {
+        #UNVARIABLE {ui_history[$ui_first]};
+        #MATH {ui_first} {$ui_first + 1};
+        #IF {$ui_chat_end > 0 && $ui_chat_end < $ui_first} {#VARIABLE {ui_chat_end} {$ui_first};#VARIABLE {ui_chat_skip} {0}}
+    }
+}
+
+#ALIAS {ui_chat}
+{
+    #IF {!$ui_chat_head} {#RETURN};
+    #LOCAL {idx} {$ui_last};
+    #LOCAL {skip} {$ui_chat_skip};
+    #LOCAL {title} {Rozmowy};
+    #IF {$ui_chat_end > 0} {#LOCAL {idx} {$ui_chat_end};#LOCAL {title} {Rozmowy [najnowsze]}};
+    #LOCAL {ui_text} {<168>$title<088>};
+    ui_line {$ui_chat_head};
+    #LOCAL {row} {$ui_chat_bottom};
+    #LOCAL {wrapped} {};
+    #WHILE {$idx >= $ui_first && $row > $ui_chat_head}
+    {
+        #FORMAT {wrapped} {%w} {{$ui_history[$idx]}{$ui_width}};
+        #LOCAL {part} {};
+        #MATH {part} {&wrapped[] - $skip};
+        #IF {$part < 1} {#LOCAL {part} {1}};
+        #LOCAL {skip} {0};
+        #WHILE {$part > 0 && $row > $ui_chat_head}
+        {
+            #LOCAL {ui_text} {$wrapped[$part]};
+            ui_line {$row};
+            #MATH {part} {$part - 1};
+            #MATH {row} {$row - 1}
+        };
+        #MATH {idx} {$idx - 1}
+    };
+    #WHILE {$row > $ui_chat_head}
+    {
+        #LOCAL {ui_text} {};
+        ui_line {$row};
+        #MATH {row} {$row - 1}
+    }
+}
+
+#ALIAS {ui_scroll_chat}
+{
+    #IF {$ui_last < $ui_first} {#RETURN};
+    #LOCAL {idx} {$ui_chat_end};
+    #IF {$idx == 0} {#LOCAL {idx} {$ui_last}};
+    #LOCAL {wrapped} {};
+    #IF {"%1" == "up"}
+    {
+        #FORMAT {wrapped} {%w} {{$ui_history[$idx]}{$ui_width}};
+        #IF {$ui_chat_skip + 1 < &wrapped[]} {#MATH {ui_chat_skip} {$ui_chat_skip + 1}};
+        #ELSEIF {$idx > $ui_first} {#MATH {idx} {$idx - 1};#VARIABLE {ui_chat_skip} {0}}
+    }
+    {
+        #IF {$ui_chat_skip > 0} {#MATH {ui_chat_skip} {$ui_chat_skip - 1}};
+        #ELSEIF {$idx < $ui_last}
+        {
+            #MATH {idx} {$idx + 1};
+            #FORMAT {wrapped} {%w} {{$ui_history[$idx]}{$ui_width}};
+            #MATH {ui_chat_skip} {&wrapped[] - 1};
+            #IF {$ui_chat_skip < 0} {#VARIABLE {ui_chat_skip} {0}}
+        }
+    };
+    #VARIABLE {ui_chat_end} {$idx};
+    #IF {$idx == $ui_last && $ui_chat_skip == 0} {#VARIABLE {ui_chat_end} {0}};
+    ui_chat
+}
+
+#ALIAS {ui_message}
+{
+    #IF {"$ui_packet[text]" != "{[A-Za-z0-9+/]+={0,2}}"} {#RETURN};
+    #LOCAL {kind} {$ui_packet[type]};
+    #LOCAL {lines} {};
+    #LOCAL {talk} {0};
+    #IF {"$kind" == "{comm|emotes}"} {#LOCAL {talk} {1}};
+    #NOP Standardowe base64 Arkadii. #SCRIPT z nazwanym wynikiem zwraca dane w osobnych wierszach.;
+    #SCRIPT {lines} {printf '%s' '$ui_packet[text]' | base64 -d};
+    #LOCAL {i} {0};
+    #LOCAL {msg} {};
+    #WHILE {$i < &lines[]}
+    {
+        #MATH {i} {$i + 1};
+        #LOCAL {msg} {$lines[$i]};
+        #IF {$talk} {ui_history_add};
+        #IF {"$kind" == "prompt"} {#SHOWME {$msg\}} {#SHOWME {$msg}}
+    };
+    #IF {$talk && !$ui_chat_end} {ui_chat}
+}
+
+#ALIAS {/okno}
+{
+    #IF {"%0" != "{kondycje|mapa|rozmowy}"} {#SHOWME {[Okna] /okno kondycje|mapa|rozmowy};#RETURN};
+    #VARIABLE {ui_tab} {%0};
+    #IF {"%0" == "mapa"} {#VARIABLE {arkadia_show_map} {1}};
+    ark_bar_layout
+}
+
+#ALIAS {/rozmowy}
+{
+    #SWITCH {"%0"}
+    {
+        #CASE {"gora"} {ui_scroll_chat up};
+        #CASE {"dol"} {ui_scroll_chat down};
+        #CASE {""} {#VARIABLE {ui_chat_end} {0};#VARIABLE {ui_chat_skip} {0};/okno rozmowy};
+        #DEFAULT {#SHOWME {[Okna] /rozmowy [gora|dol]}}
+    }
+}
+
+#ALIAS {ui_mouse_config}
+{
+    #IF {$arkadia_mouse} {#CONFIG {MOUSE TRACKING} {ON}} {#CONFIG {MOUSE TRACKING} {OFF}}
+}
+
+#ALIAS {/mysz}
+{
+    #IF {"%0" == "on"} {#VARIABLE {arkadia_mouse} {1}};
+    #ELSEIF {"%0" == "off"} {#VARIABLE {arkadia_mouse} {0}};
+    #ELSE {#SHOWME {[Okna] /mysz on|off};#RETURN};
+    ui_mouse_config
+}
+
+#EVENT {PRESSED MOUSE BUTTON ONE}
+{
+    #IF {!$ark_bar_online || !$arkadia_mouse || "%0" != "{[0-9]+}" || "%1" != "{[0-9]+}"} {#RETURN};
+    #LOCAL {y} {%0};
+    #LOCAL {x} {};
+    #MATH {x} {%1 - $ui_left + 1};
+    #IF {$x < 1 || $x > $ui_width} {#RETURN};
+    #IF {"$ui_mode" == "tabs" && $y == 1}
+    {
+        #IF {$x <= 10} {/okno kondycje};
+        #ELSEIF {$x >= 12 && $x <= 17} {/okno mapa};
+        #ELSEIF {$x >= 19 && $x <= 27} {/okno rozmowy}
+    };
+    #ELSEIF {$ui_map_head && $y == $ui_map_head && $ui_goal > 0}
+    {
+        #IF {$x >= 6 && $x <= 10} {/idz $ui_goal};
+        #ELSEIF {$x >= 12 && $x <= 16} {/woz $ui_goal}
+    };
+    #ELSEIF {$ui_cond_head && &{ui_row_ids[$y]}}
+    {
+        #LOCAL {id} {$ui_row_ids[$y]};
+        #IF {&{ui_present[$id]}} {#SEND {obejrzyj ob_$id}}
+    };
+    #ELSEIF {$ui_chat_head && $y == $ui_chat_head}
+    {
+        #VARIABLE {ui_chat_end} {0};#VARIABLE {ui_chat_skip} {0};ui_chat
+    }
+}
+
+#EVENT {MAP PRESSED MOUSE BUTTON ONE}
+{
+    #IF {$ark_bar_online && $arkadia_mouse && $ui_map_head && "%0" == "{[1-9][0-9]*}"}
+    {
+        #VARIABLE {ui_goal} {%0};ui_map_title
+    }
+}
+
+#ALIAS {ui_wheel}
+{
+    #IF {!$ark_bar_online || !$arkadia_mouse || %3 < $ui_left || %3 >= $ui_left + $ui_width} {#RETURN};
+    #IF {$ui_chat_head && %2 >= $ui_chat_head && %2 <= $ui_chat_bottom} {ui_scroll_chat %1};
+    #ELSEIF {$ui_cond_head && %2 >= $ui_cond_head && %2 <= $ui_cond_end}
+    {
+        #IF {"%1" == "up"} {#IF {$ui_cond_skip > 0} {#MATH {ui_cond_skip} {$ui_cond_skip - 1}}} {#MATH {ui_cond_skip} {$ui_cond_skip + 1}};
+        ui_conditions
+    }
+}
+#EVENT {SCROLLED MOUSE WHEEL UP} {ui_wheel up %0 %1}
+#EVENT {SCROLLED MOUSE WHEEL DOWN} {ui_wheel down %0 %1}

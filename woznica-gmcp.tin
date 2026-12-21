@@ -37,6 +37,7 @@
 
 #READ {reklama.tin}
 #READ {stan.tin}
+#READ {okna.tin}
 
 #ALIAS {/wersja}
 {
@@ -151,6 +152,7 @@
                 #MAP GET ROOMID room_internal;
                 #VARIABLE {room_state} {reczna};
                 #VARIABLE {room_hash} {brak};
+                ark_room_draw;
                 #SHOWME {[Mapa] Recznie ustawiono ID $room_id ($room_internal), niepotwierdzone przez GMCP.}
             }
             {
@@ -167,6 +169,7 @@
 #EVENT {SESSION CONNECTED}
 {
     ark_bar_reset;
+    ui_reset;
     #VARIABLE {ark_bar_online} {1};
     #VARIABLE {login_pending} {0};
     #VARIABLE {generic_gmcp_seen} {0};
@@ -180,6 +183,7 @@
     #VARIABLE {ark_seat} {nieznany};
     ark_name_reset;
     #VARIABLE {rek_enabled} {0};
+    ui_mouse_config;
     arkadia_load_map;
     nav_load_shortcuts;
     #SHOWME {<118>[Arkadia] Polaczono z serwerem.<088>};
@@ -217,7 +221,9 @@
 #EVENT {SESSION DISCONNECTED}
 {
     ark_bar_reset;
-    ark_bar_draw;
+    ui_reset;
+    #CONFIG {MOUSE TRACKING} {OFF};
+    #UNSPLIT;
     #VARIABLE {ark_bar_online} {0};
     nav_reset;
     ark_clear_motion;
@@ -231,7 +237,7 @@
 #EVENT {IAC WILL GMCP}
 {
     #SEND {\xFF\xFD\xC9\};
-    #SEND {\xFF\xFA\xC9Core.Supports.Set ["Core","Char","Room"]\xFF\xF0\};
+    #SEND {\xFF\xFA\xC9Core.Supports.Set ["Core","Char","Room","Objects"]\xFF\xF0\};
     #SHOWME {<118>[GMCP] Wlaczono obsluge Core, Char i Room.<088>}
 }
 
@@ -241,62 +247,185 @@
     #VARIABLE {login_pending} {0};
     #SHOWME {<118>[Arkadia] Postac zalogowana (Char.Info).<088>};
     ark_name_gmcp;
+    #IF {"$ark_char_data[object_num]" == "{[1-9][0-9]*}"} {#VARIABLE {ui_self} {$ark_char_data[object_num]}};
     #IF {$ark_bar_requested == 0}
     {
         #VARIABLE {ark_bar_requested} {1};
-        #SEND {\xFF\xFA\xC9Char.State\xFF\xF0\}
+        #SEND {\xFF\xFA\xC9Char.State\xFF\xF0\};
+        #SEND {\xFF\xFA\xC9Objects.Nums\xFF\xF0\};
+        #SEND {\xFF\xFA\xC9Objects.Data\xFF\xF0\};
+        #LOCAL {decoder} {};
+        #SCRIPT {decoder} {command -v base64};
+        #IF {&decoder[]}
+        {
+            #SEND {\xFF\xFA\xC9Core.Options.Add ["base64_gmcp_msgs"]\xFF\xF0\};
+            #SEND {\xFF\xFA\xC9Core.Supports.Add ["Gmcp_msgs"]\xFF\xF0\}
+        }
+        {
+            #SHOWME {[Okna] Brak polecenia base64 - rozmowy pozostaja w glownym oknie.}
+        }
     };
     #SEND {\xFF\xFA\xC9Room.Info\xFF\xF0\}
+}
+
+#NOP Bezpieczny odczyt tablicy TinTin z GMCP, bez rozwijania tekstu serwera jako skryptu.;
+#ALIAS {ui_unpack}
+{
+    #LOCAL {mark} {};
+    #LOCAL {lb} {};
+    #LOCAL {rb} {};
+    #LOCAL {bs} {};
+    #FORMAT {mark} {%a} {31};
+    #FORMAT {lb} {_%a} {123};
+    #FORMAT {rb} {_%a} {125};
+    #FORMAT {bs} {%a} {92};
+    #REPLACE {ui_serial} {{\\\\}} {$mark};
+    #REPLACE {ui_serial} {{\\x7B}} {$lb};
+    #REPLACE {ui_serial} {{\\x7D}} {$rb};
+    #REPLACE {ui_serial} {{_(?=[\x7b\x7d])}} {};
+    #REPLACE {ui_serial} {$mark} {$bs};
+    #VARIABLE {ui_packet} {$ui_serial}
+}
+
+#ALIAS {ui_dispatch}
+{
+    ui_unpack;
+    #SWITCH {"$gmcp_module"}
+    {
+        #CASE {"char.info"} {#VARIABLE {ark_char_data} {$ui_packet};arkadia_char_info};
+        #CASE {"char.state"} {#VARIABLE {ark_bar_packet} {$ui_packet};ark_bar_update};
+        #CASE {"room.info"} {#VARIABLE {room_data} {$ui_packet};arkadia_room_info;ark_room_draw};
+        #CASE {"objects.nums"} {ui_numbers};
+        #CASE {"objects.data"} {ui_data};
+        #CASE {"gmcp_msgs"} {ui_message}
+    }
 }
 
 #EVENT {IAC SB GMCP}
 {
     #VARIABLE {generic_gmcp_seen} {1};
     #FORMAT {gmcp_module} {%l} {%0};
-    #IF {"$gmcp_module" == "char.info"} {#VARIABLE {ark_char_data} {%1};arkadia_char_info};
-    #IF {"$gmcp_module" == "char.state"} {#VARIABLE {ark_bar_packet} {%1};ark_bar_update};
-    #IF {"$gmcp_module" == "room.info"}
+    #IF {"$gmcp_module" == "{char\.info|char\.state|room\.info|objects\.nums|objects\.data|gmcp_msgs}"}
     {
-        #VARIABLE {room_data} {%1};
-        #VARIABLE {room_raw} {%2};
-        arkadia_room_info
+        #IF {"$gmcp_module" == "room.info"}
+        {
+            #LINE SUBSTITUTE {arguments;secure} {#VARIABLE {room_raw} {%%2}}
+        };
+        #LINE SUBSTITUTE {arguments;secure} {#VARIABLE {ui_serial} {%%1}};
+        ui_dispatch
     }
 }
 
-#NOP Zgodnosc ze starszymi klientami (np. 2.02.03), ktore wywoluja jedynie zdarzenie IAC SE.;
+#NOP Starsze wersje (2.02.03) udostepniaja tylko zdarzenie modulu.;
 #EVENT {IAC SB GMCP room.info IAC SE}
 {
     #IF {$generic_gmcp_seen == 0}
     {
-        #VARIABLE {room_data} {%0};
-        #VARIABLE {room_raw} {%1};
-        arkadia_room_info
+        #VARIABLE {gmcp_module} {room.info};
+        #LINE SUBSTITUTE {arguments;secure} {#VARIABLE {room_raw} {%%1}};
+        #LINE SUBSTITUTE {arguments;secure} {#VARIABLE {ui_serial} {%%0}};
+        ui_dispatch
     }
 }
 #EVENT {IAC SB GMCP Room.Info IAC SE}
 {
     #IF {$generic_gmcp_seen == 0}
     {
-        #VARIABLE {room_data} {%0};
-        #VARIABLE {room_raw} {%1};
-        arkadia_room_info
+        #VARIABLE {gmcp_module} {room.info};
+        #LINE SUBSTITUTE {arguments;secure} {#VARIABLE {room_raw} {%%1}};
+        #LINE SUBSTITUTE {arguments;secure} {#VARIABLE {ui_serial} {%%0}};
+        ui_dispatch
     }
 }
 #EVENT {IAC SB GMCP char.info IAC SE}
 {
-    #IF {$generic_gmcp_seen == 0} {#VARIABLE {ark_char_data} {%0};arkadia_char_info}
+    #IF {$generic_gmcp_seen == 0}
+    {
+        #VARIABLE {gmcp_module} {char.info};
+        #LINE SUBSTITUTE {arguments;secure} {#VARIABLE {ui_serial} {%%0}};
+        ui_dispatch
+    }
 }
 #EVENT {IAC SB GMCP Char.Info IAC SE}
 {
-    #IF {$generic_gmcp_seen == 0} {#VARIABLE {ark_char_data} {%0};arkadia_char_info}
+    #IF {$generic_gmcp_seen == 0}
+    {
+        #VARIABLE {gmcp_module} {char.info};
+        #LINE SUBSTITUTE {arguments;secure} {#VARIABLE {ui_serial} {%%0}};
+        ui_dispatch
+    }
 }
 #EVENT {IAC SB GMCP char.state IAC SE}
 {
-    #IF {$generic_gmcp_seen == 0} {#VARIABLE {ark_bar_packet} {%0};ark_bar_update}
+    #IF {$generic_gmcp_seen == 0}
+    {
+        #VARIABLE {gmcp_module} {char.state};
+        #LINE SUBSTITUTE {arguments;secure} {#VARIABLE {ui_serial} {%%0}};
+        ui_dispatch
+    }
 }
 #EVENT {IAC SB GMCP Char.State IAC SE}
 {
-    #IF {$generic_gmcp_seen == 0} {#VARIABLE {ark_bar_packet} {%0};ark_bar_update}
+    #IF {$generic_gmcp_seen == 0}
+    {
+        #VARIABLE {gmcp_module} {char.state};
+        #LINE SUBSTITUTE {arguments;secure} {#VARIABLE {ui_serial} {%%0}};
+        ui_dispatch
+    }
+}
+#EVENT {IAC SB GMCP objects.nums IAC SE}
+{
+    #IF {$generic_gmcp_seen == 0}
+    {
+        #VARIABLE {gmcp_module} {objects.nums};
+        #LINE SUBSTITUTE {arguments;secure} {#VARIABLE {ui_serial} {%%0}};
+        ui_dispatch
+    }
+}
+#EVENT {IAC SB GMCP Objects.Nums IAC SE}
+{
+    #IF {$generic_gmcp_seen == 0}
+    {
+        #VARIABLE {gmcp_module} {objects.nums};
+        #LINE SUBSTITUTE {arguments;secure} {#VARIABLE {ui_serial} {%%0}};
+        ui_dispatch
+    }
+}
+#EVENT {IAC SB GMCP objects.data IAC SE}
+{
+    #IF {$generic_gmcp_seen == 0}
+    {
+        #VARIABLE {gmcp_module} {objects.data};
+        #LINE SUBSTITUTE {arguments;secure} {#VARIABLE {ui_serial} {%%0}};
+        ui_dispatch
+    }
+}
+#EVENT {IAC SB GMCP Objects.Data IAC SE}
+{
+    #IF {$generic_gmcp_seen == 0}
+    {
+        #VARIABLE {gmcp_module} {objects.data};
+        #LINE SUBSTITUTE {arguments;secure} {#VARIABLE {ui_serial} {%%0}};
+        ui_dispatch
+    }
+}
+#EVENT {IAC SB GMCP gmcp_msgs IAC SE}
+{
+    #IF {$generic_gmcp_seen == 0}
+    {
+        #VARIABLE {gmcp_module} {gmcp_msgs};
+        #LINE SUBSTITUTE {arguments;secure} {#VARIABLE {ui_serial} {%%0}};
+        ui_dispatch
+    }
+}
+#EVENT {IAC SB GMCP Gmcp_msgs IAC SE}
+{
+    #IF {$generic_gmcp_seen == 0}
+    {
+        #VARIABLE {gmcp_module} {gmcp_msgs};
+        #LINE SUBSTITUTE {arguments;secure} {#VARIABLE {ui_serial} {%%0}};
+        ui_dispatch
+    }
 }
 
 #ALIAS {/lokacja}
