@@ -18,6 +18,7 @@
     #VARIABLE {ui_chat_skip} {0};
     #VARIABLE {ui_goal} {0};
     #VARIABLE {ui_room_name} {?};
+    #VARIABLE {ui_room_area} {?};
     #VARIABLE {ui_room_id} {?};
     #VARIABLE {ui_cond_head} {0};
     #VARIABLE {ui_map_head} {0};
@@ -156,7 +157,8 @@ ui_reset
         #IF {!&{ui_present[$id]}} {#UNVARIABLE {ui_objects[$id]}}
     };
     #VARIABLE {ui_cond_skip} {0};
-    ui_conditions
+    ui_conditions;
+    wo_team_update
 }
 
 #ALIAS {ui_data}
@@ -176,7 +178,8 @@ ui_reset
             }
         }
     };
-    ui_conditions
+    ui_conditions;
+    wo_team_update
 }
 
 #ALIAS {ui_conditions}

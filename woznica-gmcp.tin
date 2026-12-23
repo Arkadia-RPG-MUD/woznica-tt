@@ -1,4 +1,4 @@
-#NOP Woznica 0.4.4 - logowanie, GMCP, mapa Arkadii (TinTin++).;
+#NOP Woznica 0.5.0 - logowanie, GMCP, mapa Arkadii (TinTin++).;
 #NOP Uruchamiaj przez run.tin. Dane logowania sa tylko w run.tin.;
 #MESSAGE {VARIABLE} {OFF}
 
@@ -23,7 +23,7 @@
 #VARIABLE {room_state} {start}
 #VARIABLE {room_raw} {brak danych}
 
-#VARIABLE {ark_version} {0.4.4}
+#VARIABLE {ark_version} {0.5.0}
 #VARIABLE {nav_version} {brak}
 #VARIABLE {ark_vehicle_version} {brak}
 #VARIABLE {ark_name_version} {brak}
@@ -43,9 +43,9 @@
 
 #ALIAS {/wersja}
 {
-    #SHOWME {[Woznica] $ark_version | chodzik $nav_version | pojazd $ark_vehicle_version | imie $ark_name_version | stan $ark_bar_version}
+    #SHOWME {[Woznica] $ark_version | chodzik $nav_version | pojazd $ark_vehicle_version | imie $ark_name_version | stan $ark_bar_version | uslugi $wo_version}
 }
-#IF {"$nav_version" != "0.4.3" || "$ark_vehicle_version" != "$nav_version" || "$ark_name_version" != "$ark_version" || "$ark_bar_version" != "$ark_version"}
+#IF {"$nav_version" != "0.4.3" || "$ark_vehicle_version" != "$nav_version" || "$ark_name_version" != "0.4.4" || "$ark_bar_version" != "0.4.4" || "$wo_version" != "$ark_version"}
 {
     /wersja;
     #SHOWME {<138>[Woznica] Niezgodne pliki. Sprawdz katalog, rozpakuj cala aktualizacje i uruchom ponownie tt++ run.tin.<088>}
@@ -171,6 +171,7 @@
 #EVENT {SESSION CONNECTED}
 {
     ark_bar_reset;
+    wo_reset;
     ui_reset;
     #VARIABLE {ark_bar_online} {1};
     #VARIABLE {login_pending} {0};
@@ -222,6 +223,11 @@
 
 #EVENT {SESSION DISCONNECTED}
 {
+    #IF {"$wo_state" != "idle" && ($wo_paid || $wo_received || $wo_gifts)}
+    {
+        wo_record end rozlaczenie $wo_origin $room_id $wo_received $wo_leg_steps
+    };
+    wo_reset;
     ark_bar_reset;
     ui_reset;
     #CONFIG {MOUSE TRACKING} {OFF};

@@ -1,63 +1,851 @@
-# TinTin++: stawka za jedną lokację (domyślnie 1 złoto).
-# /woz stawka 5  - ustawia stawkę na 5 złota za lokację
-# /woz licz 3    - oblicza koszt przejazdu przez 3 lokacje
-# Cena /woz CEL jest obliczana automatycznie z liczby odcinków trasy.
-#VARIABLE {woz_stawka} {1}
-#VARIABLE {woz_ostatni_cel} {0}
-#VARIABLE {woz_ostatnia_trasa} {0}
-#VARIABLE {woz_ostatnia_stawka} {0}
+#NOP Woznica 0.5.0. Wszystkie kwoty i stawki w miedzianych monetach.;
+#VARIABLE {wo_version} {0.5.0}
+#CLASS {wo_config} OPEN
+#VARIABLE {wo_config} {{stawka}{240}{minuta}{240}{platnosc}{120}{postoj}{60}{gotowosc}{120}{timeout}{45}}
+#VARIABLE {wo_shortcuts} {{novigrad}{836}}
+#CLASS {wo_config} CLOSE
+#SCRIPT {wo_file} {test -f woznica-config.tin && echo 1 || echo 0}
+#IF {"$wo_file[1]" == "1"} {#CLASS {wo_config} READ {woznica-config.tin}}
+#VARIABLE {wo_enabled} {0}
+#VARIABLE {wo_forms} {}
+#VARIABLE {wo_denoms} {{1}{{name}{miedziane}{stem}{miedzian}{value}{1}}{2}{{name}{srebrne}{stem}{srebrn}{value}{12}}{3}{{name}{zlote}{stem}{zlot}{value}{240}}{4}{{name}{mithrylowe}{stem}{mithrylow}{value}{24000}}}
 
-#FUNCTION {woz_wylicz_stawke}
+#ALIAS {wo_clear_order}
 {
-	#LOCAL {liczba_lokacji} {%1};
-	#MATH {koszt} {$liczba_lokacji * $woz_stawka};
-	#RETURN {$koszt}
+    #UNTICKER {wo_seat_timer};
+    #VARIABLE {wo_state} {idle};
+    #VARIABLE {wo_client} {};
+    #VARIABLE {wo_client_gen} {};
+    #VARIABLE {wo_client_dat} {};
+    #VARIABLE {wo_client_id} {0};
+    #VARIABLE {wo_mode} {kurs};
+    #VARIABLE {wo_origin} {0};
+    #VARIABLE {wo_goal} {0};
+    #VARIABLE {wo_price} {0};
+    #VARIABLE {wo_minutes} {0};
+    #VARIABLE {wo_received} {0};
+    #VARIABLE {wo_paid} {0};
+    #VARIABLE {wo_gifts} {0};
+    #VARIABLE {wo_count_gifts} {0};
+    #VARIABLE {wo_count_index} {0};
+    #VARIABLE {wo_count_value} {0};
+    #VARIABLE {wo_count_kind} {};
+    #VARIABLE {wo_bag_wait} {0};
+    #VARIABLE {wo_io_until} {0};
+    #VARIABLE {wo_wait_until} {0};
+    #VARIABLE {wo_hire_until} {0};
+    #VARIABLE {wo_stop_until} {0};
+    #VARIABLE {wo_ready_until} {0};
+    #VARIABLE {wo_team_touched} {0};
+    #VARIABLE {wo_team_ok} {0};
+    #VARIABLE {wo_team_announced} {0};
+    #VARIABLE {wo_client_seat} {nieznany};
+    #VARIABLE {wo_client_vehicle} {};
+    #VARIABLE {wo_team_wait} {0};
+    #VARIABLE {wo_ride_started} {0};
+    #VARIABLE {wo_leg_from} {0};
+    #VARIABLE {wo_leg_steps} {0}
 }
 
-#FUNCTION {woz_sformuluj_oferte}
+#ALIAS {wo_reset}
 {
-	#LOCAL {koszt} {%1};
-	#IF {$koszt == 1}
-	{
-		#RETURN {Za ten przejazd proszę tylko 1 złoto.}
-	};
-	#RETURN {Za $nav_plan_n lokacji potrzeba $koszt złota.}
+    #UNTICKER {wo_clock};
+    #VARIABLE {wo_enabled} {0};
+    #VARIABLE {wo_queue} {};
+    #VARIABLE {wo_queue_first} {1};
+    #VARIABLE {wo_queue_last} {0};
+    #VARIABLE {wo_decl_name} {};
+    #VARIABLE {wo_decl_forms} {};
+    #VARIABLE {wo_decl_active} {0};
+    #VARIABLE {wo_decl_until} {0};
+    #VARIABLE {wo_forms} {};
+    #VARIABLE {wo_driver_vehicle} {};
+    wo_clear_order
+}
+wo_reset
+
+#FUNCTION {wo_money}
+{
+    #LOCAL {amount} {%1};
+    #LOCAL {mithryl} {};
+    #LOCAL {gold} {};
+    #LOCAL {silver} {};
+    #LOCAL {copper} {};
+    #MATH {mithryl} {$amount / 24000};
+    #MATH {amount} {$amount - $mithryl * 24000};
+    #MATH {gold} {$amount / 240};
+    #MATH {amount} {$amount - $gold * 240};
+    #MATH {silver} {$amount / 12};
+    #MATH {copper} {$amount - $silver * 12};
+    #RETURN {$mithryl mithr., $gold zl., $silver sr., $copper mdz.}
 }
 
-#ALIAS {/woz stawka *}
+#NOP Teksty odpowiedzi sa lokalne, nazwa adresata pochodzi z potwierdzonej odmiany.;
+#ALIAS {wo_reply}
 {
-	#IF {%1 < 0}
-	{
-		#SHOWME {Stawka nie może być ujemna. Użycie: /woz stawka <złoto za lokację>}
-	}
-	{
-		#MATH {woz_stawka} {%1};
-		#SHOWME {Ustawiono stawkę: $woz_stawka złota za lokację.}
-	}
+    #IF {"$wo_reply_dat" !== ""} {#SEND {szepnij $wo_reply_dat $wo_reply_text}}
+}
+#ALIAS {wo_tell}
+{
+    #LOCAL {wo_reply_dat} {$wo_client_dat};
+    #LOCAL {wo_reply_text} {%0};
+    wo_reply
+}
+#ALIAS {wo_answer}
+{
+    #LOCAL {wo_reply_dat} {$wo_forms[$wo_job_name][celownik]};
+    #LOCAL {wo_reply_text} {%0};
+    wo_reply
+}
+#ALIAS {wo_help}
+{
+    wo_answer Witaj, wedrowcze. Szepnij: wycen CEL, zamow CEL, wycen czas MIN, zamow czas MIN lub cele. Po zaplacie: jedz albo stop. ID lokacji tylko szeptem.
 }
 
-#ALIAS {/woz licz *}
+#NOP Kolejka dialogow. Rozpoznana komenda i argument sa danymi o ograniczonym alfabecie.;
+#ACTION {^{[ >]*}{[A-Za-zĄąĆćĘęŁłŃńÓóŚśŹźŻż -]+} {mowi|szepcze} do ciebie: %4$}
 {
-	#IF {%1 < 0}
-	{
-		#SHOWME {Liczba lokacji nie może być ujemna. Użycie: /woz licz <liczba lokacji>}
-	}
-	{
-		#LOCAL {woz_koszt} {@woz_wylicz_stawke{%1}};
-		#SHOWME {Stawka za przejazd przez %1 lokacji: $woz_koszt złota.}
-	}
+    #IF {!$wo_enabled} {#RETURN};
+    #FORMAT {wo_speaker} {%l} {%2};
+    #VARIABLE {wo_channel} {%3};
+    #LINE SUBSTITUTE {arguments;secure} {#VARIABLE {wo_speech} {%%4}};
+    wo_parse_request
+} {3}
+
+#ALIAS {wo_parse_request}
+{
+    #FORMAT {wo_speech} {%l} {$wo_speech};
+    #VARIABLE {wo_parsed_cmd} {pomoc};
+    #VARIABLE {wo_parsed_arg} {-};
+    #REGEX {$wo_speech} {^{wycen|zamow} czas {[1-9][0-9]{0,3}}{[.!?]? *}$}
+    {
+        #VARIABLE {wo_parsed_cmd} {&1_czas};
+        #VARIABLE {wo_parsed_arg} {&2}
+    }
+    {
+        #REGEX {$wo_speech} {^{wycen|zamow|cel} {[a-z0-9_-]+}{[.!?]? *}$}
+        {
+            #VARIABLE {wo_parsed_cmd} {&1};
+            #VARIABLE {wo_parsed_arg} {&2}
+        }
+        {
+            #REGEX {$wo_speech} {^{jedz|stop|pomoc|cele}{[.!?]? *}$}
+            {
+                #VARIABLE {wo_parsed_cmd} {&1}
+            }
+        }
+    };
+    #IF {"$wo_parsed_arg" == "{[0-9]+}" && "$wo_channel" !== "szepcze" && "$wo_parsed_cmd" != "{wycen_czas|zamow_czas}"}
+    {
+        #VARIABLE {wo_parsed_cmd} {szepnij};
+        #VARIABLE {wo_parsed_arg} {-}
+    };
+    #IF {$wo_queue_last - $wo_queue_first >= 19} {#RETURN};
+    #MATH {wo_queue_last} {$wo_queue_last + 1};
+    #VARIABLE {wo_queue[$wo_queue_last]} {{name}{$wo_speaker}{cmd}{$wo_parsed_cmd}{arg}{$wo_parsed_arg}};
+    wo_dialog
 }
 
-#ALIAS {woz_zglos_oferte}
+#ALIAS {wo_dialog}
 {
-	#IF {$nav_plan_n < 1} {#RETURN};
-	#IF {$woz_ostatni_cel == $nav_plan_target && $woz_ostatnia_trasa == $nav_plan_n && $woz_ostatnia_stawka == $woz_stawka} {#RETURN};
-	#VARIABLE {woz_ostatni_cel} {$nav_plan_target};
-	#VARIABLE {woz_ostatnia_trasa} {$nav_plan_n};
-	#VARIABLE {woz_ostatnia_stawka} {$woz_stawka};
-	#LOCAL {woz_koszt} {@woz_wylicz_stawke{$nav_plan_n}};
-	#LOCAL {woz_oferta} {@woz_sformuluj_oferte{$woz_koszt}};
-	#SHOWME {[Woz] $woz_oferta};
-	#SEND {powiedz $woz_oferta}
+    #IF {!$wo_enabled || "$wo_decl_name" !== "" || "$wo_state" == "{prep|count}"} {#RETURN};
+    #WHILE {$wo_queue_first <= $wo_queue_last}
+    {
+        #IF {"$wo_state" == "{prep|count}"} {#RETURN};
+        #VARIABLE {wo_job_name} {$wo_queue[$wo_queue_first][name]};
+        #IF {!&{wo_forms[$wo_job_name][celownik]}}
+        {
+            #IF {$ark_decl_active == 1} {#RETURN};
+            #VARIABLE {wo_decl_name} {$wo_job_name};
+            #VARIABLE {wo_decl_forms} {};
+            #VARIABLE {wo_decl_active} {0};
+            #FORMAT {wo_decl_until} {%T} {};
+            #MATH {wo_decl_until} {$wo_decl_until + 8};
+            #SEND {odmien $wo_decl_name};
+            #RETURN
+        };
+        #VARIABLE {wo_job_cmd} {$wo_queue[$wo_queue_first][cmd]};
+        #VARIABLE {wo_job_arg} {$wo_queue[$wo_queue_first][arg]};
+        #UNVARIABLE {wo_queue[$wo_queue_first]};
+        #MATH {wo_queue_first} {$wo_queue_first + 1};
+        wo_process
+    }
 }
 
+#NOP Wywolywane przez wspolne triggery odmiany z imie.tin.;
+#ALIAS {wo_decl_header}
+{
+    #VARIABLE {wo_decl_active} {0};
+    #IF {$wo_enabled && "$wo_decl_name" !== "" && "$ark_decl_name" == "$wo_decl_name"}
+    {
+        #VARIABLE {wo_decl_forms} {};
+        #VARIABLE {wo_decl_active} {1}
+    }
+}
+#ALIAS {wo_decl_form}
+{
+    #IF {!$wo_decl_active} {#RETURN};
+    #FORMAT {wo_case} {%l} {%1};
+    #VARIABLE {wo_decl_forms[$wo_case]} {%2};
+    #IF {"$wo_case" !== "miejscownik"} {#RETURN};
+    #VARIABLE {wo_decl_active} {0};
+    #FORMAT {wo_decl_mianownik} {%l} {$wo_decl_forms[mianownik]};
+    #IF {"$wo_decl_mianownik" !== "$wo_decl_name" || &wo_decl_forms[] != 6} {#RETURN};
+    #VARIABLE {wo_forms[$wo_decl_name]} {$wo_decl_forms};
+    #VARIABLE {wo_decl_name} {};
+    #VARIABLE {wo_decl_until} {0};
+    wo_dialog
+}
+
+#NOP Dopasowanie klienta do jednej, aktualnie widocznej istoty z GMCP.;
+#ALIAS {wo_find_person}
+{
+    #VARIABLE {wo_found} {0};
+    #LOCAL {id} {};
+    #LOCAL {name} {};
+    #FOREACH {*ui_present[]} {id}
+    {
+        #IF {$id == $ui_self || "$ui_objects[$id][avatar]" == "{true|1}" || "$ui_objects[$id][living]" != "{true|1}"} {#CONTINUE};
+        #FORMAT {name} {%l} {$ui_objects[$id][desc]};
+        #IF {"$name" == "$wo_person"}
+        {
+            #IF {$wo_found > 0} {#VARIABLE {wo_found} {0};#RETURN};
+            #VARIABLE {wo_found} {$id}
+        }
+    }
+}
+
+#ALIAS {wo_is_customer}
+{
+    #VARIABLE {wo_is_client} {0};
+    #IF {$wo_client_id > 0}
+    {
+        wo_find_person;
+        #IF {$wo_found == $wo_client_id}
+        {
+            #VARIABLE {wo_is_client} {1};
+            #IF {&{wo_forms[$wo_person][celownik]}}
+            {
+                #VARIABLE {wo_client_dat} {$wo_forms[$wo_person][celownik]};
+                #VARIABLE {wo_client_gen} {$wo_forms[$wo_person][dopelniacz]}
+            }
+        }
+    }
+}
+
+#NOP Wycena jest niezalezna od zmiennych i timerow chodzika.;
+#ALIAS {wo_quote}
+{
+    #VARIABLE {wo_quote_ok} {0};
+    #VARIABLE {wo_quote_steps} {0};
+    #VARIABLE {wo_quote_id} {0};
+    #IF {$map_ready != 1 || $room_id < 1 || "$room_state" == "{start|ostatnia_znana|rozlaczono}"} {#RETURN};
+    #LOCAL {key} {$wo_job_arg};
+    #LOCAL {target} {$key};
+    #IF {"$key" == "{[0-9]+}"} {#LOCAL {target} {$key}};
+    #ELSEIF {&{wo_shortcuts[$key]}} {#LOCAL {target} {$wo_shortcuts[$key]}};
+    #ELSEIF {&{nav_shortcuts[$key][id]}} {#LOCAL {target} {$nav_shortcuts[$key][id]}};
+    #ELSEIF {&{nav_shortcuts[${key}w][id]}} {#LOCAL {target} {$nav_shortcuts[${key}w][id]}};
+    #IF {"$target" != "{[1-9][0-9]{0,8}}" || "$room_id" != "{[1-9][0-9]{0,8}}"} {#RETURN};
+    #SCRIPT {python3 nav.py quote $room_id $target};
+    #IF {!$wo_quote_ok && "$key" != "{[0-9]+}" && !&{wo_shortcuts[$key]} && &{nav_shortcuts[${key}w][id]}}
+    {
+        #LOCAL {target} {$nav_shortcuts[${key}w][id]};
+        #IF {"$target" == "{[1-9][0-9]{0,8}}"} {#SCRIPT {python3 nav.py quote $room_id $target}}
+    };
+    #IF {$wo_quote_ok && $wo_quote_steps < 1} {#VARIABLE {wo_quote_ok} {0}}
+}
+
+#ALIAS {wo_process}
+{
+    #IF {"$wo_job_cmd" == "pomoc"} {wo_help;#RETURN};
+    #IF {"$wo_job_cmd" == "szepnij"} {wo_answer Numer lokacji zdradz mi szeptem, wedrowcze.;#RETURN};
+    #IF {"$wo_job_cmd" == "cele"}
+    {
+        #LOCAL {names} {};
+        #LOCAL {key} {};
+        #FOREACH {*wo_shortcuts[]} {key} {#LOCAL {names} {$names $key}};
+        wo_answer Skroty woznicy:$names. Mozesz tez podac znany skrot mapy, na przyklad noviw lub gar. Numery lokacji szepcz.;
+        #RETURN
+    };
+    #IF {"$wo_job_cmd" == "{wycen|wycen_czas}"}
+    {
+        #IF {"$wo_job_cmd" == "wycen"}
+        {
+            wo_quote;
+            #IF {!$wo_quote_ok} {wo_answer Nie znam bezpiecznego traktu wozem do tego miejsca.;#RETURN};
+            #MATH {wo_offer} {$wo_quote_steps * $wo_config[stawka]};
+            wo_answer Trakt do lokacji $wo_quote_id liczy $wo_quote_steps odcinkow. Cena: @wo_money{$wo_offer}
+        }
+        {
+            #IF {$wo_job_arg > 1440} {wo_answer Wynajem najwyzej na 1440 minut.;#RETURN};
+            #MATH {wo_offer} {$wo_job_arg * $wo_config[minuta]};
+            wo_answer Za $wo_job_arg minut wynajmu prosze @wo_money{$wo_offer}
+        };
+        #RETURN
+    };
+    #VARIABLE {wo_person} {$wo_job_name};
+    wo_is_customer;
+    #IF {"$wo_job_cmd" == "{jedz|stop|cel}" || ("$wo_state" !== "idle" && "$wo_job_cmd" == "zamow" && $wo_paid && "$wo_mode" == "czas" && $wo_is_client)}
+    {
+        #IF {!$wo_is_client || !$wo_paid} {wo_answer Najpierw zamow i oplac kurs. Obsluguje jednego pasazera.;#RETURN};
+        #IF {"$wo_job_cmd" == "jedz"} {wo_start;#RETURN};
+        #IF {"$wo_job_cmd" == "stop"} {wo_pause Klient prosil o postoj;#RETURN};
+        #IF {"$wo_mode" !== "czas" || "$wo_state" == "moving"} {wo_answer Cel mozna zmienic po postoju w ramach wynajmu na czas.;#RETURN};
+        wo_quote;
+        #IF {!$wo_quote_ok} {wo_answer Nie znam traktu wozem do tego miejsca.;#RETURN};
+        #VARIABLE {wo_goal} {$wo_quote_id};
+        #VARIABLE {wo_leg_from} {$room_id};
+        #VARIABLE {wo_leg_steps} {0};
+        #VARIABLE {wo_ride_started} {0};
+        wo_tell Cel ustalony, lokacja $wo_goal. Trakt w ramach oplaconego wynajmu, bez doplaty. Gdy bedziesz gotow, powiedz jedz.;
+        #RETURN
+    };
+    #IF {"$wo_job_cmd" != "{zamow|zamow_czas}"} {wo_help;#RETURN};
+    #IF {"$wo_state" !== "idle"}
+    {
+        #IF {"$wo_job_cmd" == "zamow"}
+        {
+            wo_quote;
+            #IF {$wo_quote_ok}
+            {
+                #MATH {wo_offer} {$wo_quote_steps * $wo_config[stawka]};
+                wo_answer Cena z obecnej lokacji: @wo_money{$wo_offer} Mam juz rezerwacje albo pasazera.;
+                #RETURN
+            }
+        };
+        #ELSEIF {$wo_job_arg <= 1440}
+        {
+            #MATH {wo_offer} {$wo_job_arg * $wo_config[minuta]};
+            wo_answer Cena wynajmu: @wo_money{$wo_offer} Mam juz rezerwacje albo pasazera.;
+            #RETURN
+        };
+        wo_answer Mam obecnie rezerwacje lub pasazera. Wroc, gdy bede wolny.;
+        #RETURN
+    };
+    #IF {"$nav_mode" !== "idle" || $ark_driving || $map_ready != 1 || $room_id < 1 || "$room_state" == "{start|ostatnia_znana|rozlaczono}"} {wo_answer Woz nie jest gotow do przyjecia zlecenia. Poczekaj na postoj.;#RETURN};
+    wo_find_person;
+    #IF {!$wo_found} {wo_answer Nie rozpoznaje cie jednoznacznie na lokacji. Podejdz blizej.;#RETURN};
+    #LOCAL {id} {};
+    #FOREACH {*ui_present[]} {id}
+    {
+        #IF {$id != $ui_self && "$ui_objects[$id][avatar]" != "{true|1}" && "$ui_objects[$id][team]" == "{true|1}"}
+        {wo_answer Najpierw musze zakonczyc sprawy mojej druzyny.;#RETURN}
+    };
+    #LOCAL {mode} {kurs};
+    #LOCAL {goal} {0};
+    #LOCAL {minutes} {0};
+    #LOCAL {price} {0};
+    #IF {"$wo_job_cmd" == "zamow_czas"}
+    {
+        #IF {$wo_job_arg > 1440} {wo_answer Wynajem najwyzej na 1440 minut.;#RETURN};
+        #VARIABLE {wo_quote_ok} {0};
+        #SCRIPT {python3 nav.py quote $room_id $room_id};
+        #IF {!$wo_quote_ok} {wo_answer Nie ma tu przejezdnego traktu dla wozu.;#RETURN};
+        #LOCAL {mode} {czas};
+        #LOCAL {minutes} {$wo_job_arg};
+        #MATH {price} {$minutes * $wo_config[minuta]}
+    }
+    {
+        wo_quote;
+        #IF {!$wo_quote_ok} {wo_answer Nie znam traktu wozem do tego miejsca.;#RETURN};
+        #LOCAL {goal} {$wo_quote_id};
+        #MATH {price} {$wo_quote_steps * $wo_config[stawka]}
+    };
+    wo_clear_order;
+    #VARIABLE {wo_client} {$wo_job_name};
+    #VARIABLE {wo_client_gen} {$wo_forms[$wo_client][dopelniacz]};
+    #VARIABLE {wo_client_dat} {$wo_forms[$wo_client][celownik]};
+    #VARIABLE {wo_client_id} {$wo_found};
+    #VARIABLE {wo_origin} {$room_id};
+    #VARIABLE {wo_mode} {$mode};
+    #VARIABLE {wo_goal} {$goal};
+    #VARIABLE {wo_price} {$price};
+    #VARIABLE {wo_minutes} {$minutes};
+    #VARIABLE {wo_state} {prep};
+    wo_tell Zgoda, naleznosc wynosi @wo_money{$wo_price} Przygotuje sakwe. Zaplac dopiero gdy dam znak.;
+    #VARIABLE {wo_bag_wait} {1};
+    #FORMAT {wo_io_until} {%T} {};
+    #MATH {wo_io_until} {$wo_io_until + $wo_config[timeout]};
+    #SEND {otworz swoj plecak};
+    #SEND {wloz monety do swojego plecaka};
+    #SEND {zamknij swoj plecak}
+}
+
+#NOP Poczekaj na zamkniecie plecaka, zanim pierwsze policz zacznie przyjmowac odpowiedzi.;
+#ACTION {^{[ >]*}{Zamykasz .*plecak.*[.] *}$}
+{
+    #IF {$wo_enabled && "$wo_state" == "prep" && $wo_bag_wait}
+    {
+        #VARIABLE {wo_bag_wait} {0};
+        wo_begin_count baseline
+    }
+} {3}
+
+#NOP Liczenie po kolei, zawsze tylko jedno oczekiwane polecenie policz.;
+#ALIAS {wo_begin_count}
+{
+    #VARIABLE {wo_count_kind} {%1};
+    #VARIABLE {wo_count_index} {1};
+    #VARIABLE {wo_count_value} {0};
+    #VARIABLE {wo_count_gifts} {$wo_gifts};
+    #IF {"%1" == "payment"} {#VARIABLE {wo_state} {count}};
+    wo_count_next
+}
+#ALIAS {wo_count_next}
+{
+    #FORMAT {wo_io_until} {%T} {};
+    #MATH {wo_io_until} {$wo_io_until + $wo_config[timeout]};
+    #SEND {policz $wo_denoms[$wo_count_index][name] monety}
+}
+#ACTION {^{[ >]*}Doliczyles sie {[0-9A-Za-zĄąĆćĘęŁłŃńÓóŚśŹźŻż ]+} {miedzian[a-z]+|srebrn[a-z]+|zlot[a-z]+|mithrylow[a-z]+} {monet[a-z]*}{[.] *}$}
+{
+    #IF {!$wo_enabled || !$wo_count_index} {#RETURN};
+    #LOCAL {amount} {%2};
+    #LOCAL {denom} {%3};
+    #IF {"$denom" != "{${wo_denoms[$wo_count_index][stem]}[a-z]+}"} {#RETURN};
+    #LOCAL {number} {};
+    #SCRIPT {number} {python3 woznica.py count '$amount'};
+    #IF {"$number[1]" != "{[0-9]{1,9}}"} {wo_block Nieznany wynik liczenia monet;#RETURN};
+    wo_count_result $number[1]
+} {3}
+#ACTION {^{[ >]*}Nie widzisz tu niczego takiego{[.] *}$}
+{
+    #IF {$wo_enabled && $wo_count_index} {wo_count_result 0}
+} {3}
+#ACTION {^{[ >]*}{[0-9]+}{ *}$}
+{
+    #IF {$wo_enabled && $wo_count_index}
+    {
+        #FORMAT {wo_io_until} {%T} {};
+        #MATH {wo_io_until} {$wo_io_until + $wo_config[timeout]}
+    }
+} {3}
+
+#ALIAS {wo_count_result}
+{
+    #MATH {wo_count_value} {$wo_count_value + %1 * $wo_denoms[$wo_count_index][value]};
+    #MATH {wo_count_index} {$wo_count_index + 1};
+    #IF {$wo_count_index <= 4} {wo_count_next;#RETURN};
+    #VARIABLE {wo_count_index} {0};
+    #VARIABLE {wo_io_until} {0};
+    #IF {"$wo_count_kind" == "baseline"}
+    {
+        #IF {$wo_count_value != 0 || $wo_gifts != 0} {wo_block Monety przy postaci, nie mozna ustalic czystego salda;#RETURN};
+        #IF {$room_id != $wo_origin} {wo_end zmiana_startu;#RETURN};
+        #VARIABLE {wo_state} {pay};
+        #FORMAT {wo_wait_until} {%T} {};
+        #MATH {wo_wait_until} {$wo_wait_until + $wo_config[platnosc]};
+        wo_tell Sakwa gotowa. Daj mi @wo_money{$wo_price} Czekam $wo_config[platnosc] sekund.;
+        #RETURN
+    };
+    #IF {$wo_count_gifts != $wo_gifts}
+    {
+        #LOCAL {now} {};
+        #FORMAT {now} {%T} {};
+        #IF {$now >= $wo_wait_until} {wo_block Kolejna wplata podczas wygasajacej rezerwacji;#RETURN};
+        wo_begin_count payment;
+        #RETURN
+    };
+    #VARIABLE {wo_received} {$wo_count_value};
+    #IF {$wo_received < $wo_price}
+    {
+        #VARIABLE {wo_state} {pay};
+        #LOCAL {missing} {};
+        #MATH {missing} {$wo_price - $wo_received};
+        wo_tell Dziekuje. Do pelnej naleznosci brakuje jeszcze @wo_money{$missing};
+        #RETURN
+    };
+    #IF {$room_id != $wo_origin} {wo_block Zmienila sie lokacja po przyjeciu monet;#RETURN};
+    wo_accept_payment
+}
+
+#ACTION {^{[ >]*}{[A-Za-zĄąĆćĘęŁłŃńÓóŚśŹźŻż -]+} daje ci %3$}
+{
+    #IF {!$wo_enabled || "$wo_state" == "{idle|blocked}" || $wo_paid} {#RETURN};
+    #FORMAT {wo_person} {%l} {%2};
+    #LINE SUBSTITUTE {arguments;secure} {#VARIABLE {wo_gift_text} {%%3}};
+    wo_is_customer;
+    #IF {!$wo_is_client || "$wo_state" == "prep"}
+    {
+        #IF {"$wo_gift_text" == "{.*monet[a-z]*.*}"}
+        {
+            #MATH {wo_gifts} {$wo_gifts + 1};
+            wo_block Wplata spoza aktywnego rozliczenia
+        };
+        #RETURN
+    };
+    #IF {"$wo_state" != "{pay|count}"} {#RETURN};
+    #MATH {wo_gifts} {$wo_gifts + 1};
+    #IF {"$wo_state" == "pay"} {wo_begin_count payment}
+} {3}
+
+#NOP Nie uruchamiaj automatycznie uslugi po niejednoznacznym rozliczeniu.;
+#ALIAS {wo_block}
+{
+    #VARIABLE {wo_state} {blocked};
+    #VARIABLE {wo_bag_wait} {0};
+    #VARIABLE {wo_count_index} {0};
+    #VARIABLE {wo_io_until} {0};
+    #SHOWME {<118>[Woznica] Rozliczenie wstrzymane: %0. Sprawdz monety. /wo anuluj.<088>};
+    wo_tell Wybacz, musze sprawdzic sakwe. Nie wplacaj teraz wiecej monet.
+}
+
+#ALIAS {wo_accept_payment}
+{
+    #VARIABLE {wo_paid} {1};
+    #VARIABLE {wo_state} {ready};
+    #VARIABLE {wo_wait_until} {0};
+    #FORMAT {wo_ready_until} {%T} {};
+    #MATH {wo_ready_until} {$wo_ready_until + $wo_config[gotowosc]};
+    #IF {"$wo_mode" == "czas"}
+    {
+        #FORMAT {wo_hire_until} {%T} {};
+        #MATH {wo_hire_until} {$wo_hire_until + 60 * $wo_minutes}
+    };
+    wo_record payment oplacony $wo_origin $wo_goal $wo_received 0;
+    #IF {$wo_received > $wo_price} {wo_tell Dziekuje za hojny naddatek, podrozniku.};
+    #ELSE {wo_tell Dziekuje, naleznosc uregulowana.};
+    #VARIABLE {wo_team_touched} {1};
+    #SEND {zapros $wo_client_gen};
+    wo_tell Przyjmij moje zaproszenie lub zapros mnie do swej druzyny. Potem zajmij miejsce w pojezdzie.;
+    #IF {"$wo_mode" == "czas"} {wo_tell Wynajem na $wo_minutes minut zaczal sie teraz. Szepnij zamow CEL, by wybrac trakt.};
+    wo_team_update
+}
+
+#ACTION {^{[ >]*}{[A-Za-zĄąĆćĘęŁłŃńÓóŚśŹźŻż -]+} zaprasza cie do swojej druzyny{[.] *}$}
+{
+    #IF {!$wo_enabled || !$wo_paid || $wo_team_ok} {#RETURN};
+    #FORMAT {wo_person} {%l} {%2};
+    wo_is_customer;
+    #IF {$wo_is_client}
+    {
+        #VARIABLE {wo_team_touched} {1};
+        #SEND {dolacz do $wo_client_gen}
+    }
+} {3}
+
+#ACTION {^{[ >]*\[?}{[A-Za-zĄąĆćĘęŁłŃńÓóŚśŹźŻż -]+}{\]?} porzuca twoja druzyne{[.] *}$}
+{
+    #IF {!$wo_enabled || !$wo_paid} {#RETURN};
+    #FORMAT {wo_person} {%l} {%2};
+    #IF {"$wo_person" == "$wo_client"} {wo_team_lost;#RETURN};
+    wo_is_customer;
+    #IF {$wo_is_client} {wo_team_lost}
+} {3}
+#ACTION {^{[ >]*(?:Porzucasz (?:swoja druzyne|druzyne, ktorej przewodzil[ea]s)|.* (?:rozwiazuje druzyne|zmusza cie do opuszczenia druzyny))[.] *}$}
+{
+    #IF {$wo_enabled && $wo_paid} {wo_team_lost}
+} {3}
+#ALIAS {wo_team_lost}
+{
+    #VARIABLE {wo_team_wait} {1};
+    #VARIABLE {wo_team_ok} {0};
+    #VARIABLE {wo_team_announced} {0};
+    #VARIABLE {wo_client_seat} {nieznany};
+    #VARIABLE {wo_client_vehicle} {};
+    #IF {"$wo_state" == "moving"} {wo_pause Rozpad druzyny};
+    #SEND {\xFF\xFA\xC9Objects.Data\xFF\xF0\}
+}
+
+#NOP Zdarzenia Objects.Nums i Objects.Data wywoluja to po aktualizacji cache.;
+#ALIAS {wo_team_update}
+{
+    #IF {$wo_enabled != 1 || $wo_paid != 1 || "$wo_state" == "idle"} {#RETURN};
+    #IF {$wo_team_wait && "$gmcp_module" == "objects.data" && (&{ui_packet[$wo_client_id][team]} || &{ui_packet[$wo_client_id][team_leader]})}
+    {
+        #VARIABLE {wo_team_wait} {0}
+    };
+    #VARIABLE {wo_team_ok} {0};
+    #IF {!$wo_team_wait && &{ui_present[$wo_client_id]} && ("$ui_objects[$wo_client_id][team]" == "{true|1}" || "$ui_objects[$wo_client_id][team_leader]" == "{true|1}")}
+    {
+        #VARIABLE {wo_team_ok} {1}
+    };
+    #IF {!$wo_team_ok}
+    {
+        #VARIABLE {wo_team_announced} {0};
+        #VARIABLE {wo_client_seat} {nieznany};
+        #VARIABLE {wo_client_vehicle} {};
+        #IF {"$wo_state" == "moving"} {wo_pause Brak klienta w druzynie};
+        #RETURN
+    };
+    #IF {!$wo_team_announced}
+    {
+        #VARIABLE {wo_team_announced} {1};
+        wo_tell Druzyna gotowa. Usiadz w bryczce lub na wozie. Kiedy obaj bedziemy siedziec, wydaj jedz.;
+        #IF {"$ark_seat" != "{bryczka|woz}"}
+        {
+            #SEND {usiadz w bryczce};
+            #UNTICKER {wo_seat_timer};
+            #DELAY {wo_seat_timer} {wo_try_wagon} {1.5}
+        }
+    }
+}
+#ALIAS {wo_try_wagon}
+{
+    #IF {$wo_paid && $wo_team_ok && "$ark_seat" != "{bryczka|woz}"} {#SEND {usiadz na wozie}}
+}
+
+#ACTION {^{[ >]*}{[A-Za-zĄąĆćĘęŁłŃńÓóŚśŹźŻż -]+} siada {w|na} {[^.!?]*}{bryczce|wozie}{[.] *}$}
+{
+    #IF {!$wo_enabled || !$wo_paid} {#RETURN};
+    #LOCAL {seat} {%5};
+    #LINE SUBSTITUTE {arguments;secure} {#VARIABLE {wo_seat_desc} {%%4%%5}};
+    #FORMAT {wo_person} {%l} {%2};
+    wo_is_customer;
+    #IF {$wo_is_client}
+    {
+        #FORMAT {wo_client_vehicle} {%l} {$wo_seat_desc};
+        #IF {"$seat" == "bryczce"} {#VARIABLE {wo_client_seat} {bryczka}} {#VARIABLE {wo_client_seat} {woz}};
+        wo_tell Miejsce zajete. Wydaj jedz, gdy bedziesz gotow.
+    }
+} {3}
+#ACTION {^{[ >]*}{[A-Za-zĄąĆćĘęŁłŃńÓóŚśŹźŻż -]+} {zsiada|wstaje} z {[^.!?]*}{bryczki|wozu}{[.] *}$}
+{
+    #IF {!$wo_enabled || !$wo_paid} {#RETURN};
+    #FORMAT {wo_person} {%l} {%2};
+    wo_is_customer;
+    #IF {$wo_is_client}
+    {
+        #VARIABLE {wo_client_seat} {poza};
+        #VARIABLE {wo_client_vehicle} {};
+        #IF {"$wo_state" == "moving"} {wo_pause Klient zsiadl}
+    }
+} {3}
+
+#ALIAS {wo_can_ride}
+{
+    #VARIABLE {wo_ride_ok} {0};
+    #IF {!$wo_paid || !$wo_team_ok || "$ark_seat" != "{bryczka|woz}" || "$ark_seat" !== "$wo_client_seat"} {#RETURN};
+    #IF {"$wo_driver_vehicle" !== "" && "$wo_client_vehicle" !== "" && "$wo_driver_vehicle" !== "$wo_client_vehicle"} {#RETURN};
+    #IF {!&{ui_present[$wo_client_id]} || ("$ui_objects[$wo_client_id][team]" != "{true|1}" && "$ui_objects[$wo_client_id][team_leader]" != "{true|1}")} {#RETURN};
+    #LOCAL {now} {};
+    #FORMAT {now} {%T} {};
+    #IF {$wo_hire_until > 0 && $now >= $wo_hire_until} {#RETURN};
+    #VARIABLE {wo_ride_ok} {1}
+}
+
+#ALIAS {wo_start}
+{
+    #IF {"$wo_state" == "moving"} {wo_tell Jestesmy juz w drodze.;#RETURN};
+    #IF {"$wo_state" != "{ready|paused}"} {wo_tell Chwile cierpliwosci.;#RETURN};
+    #IF {!$wo_goal} {wo_tell Najpierw szepnij zamow CEL.;#RETURN};
+    wo_can_ride;
+    #IF {!$wo_ride_ok} {wo_tell Potrzebuje potwierdzenia druzyny i miejsca w tym samym pojezdzie. Usiadz, potem wydaj jedz.;#RETURN};
+    #IF {"$nav_mode" != "idle" || $ark_driving} {wo_tell Najpierw zaczekaj na postoj wozu.;#RETURN};
+    #IF {!$wo_ride_started && "$wo_mode" == "kurs" && $wo_origin != $room_id} {wo_tell Musze sprawdzic zmiane miejsca rozpoczecia oplaconego kursu.;#RETURN};
+    #VARIABLE {wo_state} {moving};
+    #VARIABLE {wo_stop_until} {0};
+    #VARIABLE {wo_ready_until} {0};
+    #IF {!$wo_ride_started}
+    {
+        #VARIABLE {wo_leg_from} {$room_id};
+        #VARIABLE {wo_leg_steps} {0};
+        #VARIABLE {wo_ride_started} {1}
+    };
+    wo_tell W droge, podrozniku!;
+    nav_launch woz $wo_goal 0 0
+}
+
+#ALIAS {wo_pause}
+{
+    #IF {!$wo_paid || "$wo_state" == "blocked"} {#RETURN};
+    #IF {"$wo_state" == "moving"} {nav_stop};
+    #VARIABLE {wo_state} {paused};
+    #IF {$wo_stop_until == 0}
+    {
+        #FORMAT {wo_stop_until} {%T} {};
+        #MATH {wo_stop_until} {$wo_stop_until + $wo_config[postoj]}
+    };
+    #VARIABLE {wo_ready_until} {0};
+    #SHOWME {[Woznica] Postoj: %0.};
+    wo_tell Postoj. Masz $wo_config[postoj] sekund. Kiedy bedziesz gotow, wydaj jedz.
+}
+
+#NOP Hooki chodzika dla uslugi. Ruch reczny i kurs prywatny zostaja poza tym cyklem.;
+#ALIAS {wo_nav_progress}
+{
+    #IF {!$wo_enabled || "$wo_state" != "moving" || "$nav_mode" != "woz"} {#RETURN};
+    #LOCAL {i} {};
+    #LOOP {$nav_index} {$nav_plan_n} {i}
+    {
+        #IF {$nav_steps[$i][to] == $room_id}
+        {
+            #MATH {wo_leg_steps} {$wo_leg_steps + $i - $nav_index + 1};
+            #BREAK
+        }
+    }
+}
+
+#ALIAS {wo_nav_finished}
+{
+    #IF {!$wo_enabled || "$wo_state" != "moving" || !$wo_paid || "$nav_finished_mode" != "woz" || $room_id != $wo_goal} {#RETURN};
+    #IF {$wo_leg_steps > 0}
+    {
+        wo_record ride dojazd $wo_leg_from $wo_goal 0 $wo_leg_steps;
+        wo_tell Jestesmy u celu. Dziekuje za podroz!;
+    }
+    {
+        wo_tell Jestesmy juz na miejscu.
+    };
+    #VARIABLE {wo_goal} {0};
+    #VARIABLE {wo_ride_started} {0};
+    #IF {"$wo_mode" == "czas"}
+    {
+        #VARIABLE {wo_state} {ready};
+        wo_tell Szepnij zamow CEL, jesli chcesz jechac dalej w ramach wynajmu.
+    }
+    {
+        wo_end dojazd
+    }
+}
+
+#ALIAS {wo_record}
+{
+    #LOCAL {saved} {};
+    #SCRIPT {saved} {python3 woznica.py record %1 '$wo_client' $wo_mode %3 %4 %5 %6 $wo_minutes %2};
+    #IF {"$saved[1]" != "ok"} {#SHOWME {<118>[Woznica] Nie zapisano statystyk.<088>}}
+}
+
+#ALIAS {wo_end}
+{
+    #IF {"$wo_state" == "idle"} {#RETURN};
+    #IF {"$wo_state" == "moving"} {nav_stop};
+    #IF {$wo_paid && $wo_team_touched} {#SEND {porzuc druzyne}};
+    #IF {"%1" != "dojazd"}
+    {
+        #IF {!$wo_paid && $wo_gifts > 0}
+        {
+            wo_tell Rezerwacja wygasla. Pozostale monety trzeba rozliczyc z woznica.
+        }
+        {
+            wo_tell Zakonczyl sie czas rezerwacji lub wynajmu. Dziekuje za spotkanie.
+        }
+    };
+    #IF {$wo_received > 0 || $wo_paid || $wo_gifts > 0}
+    {
+        wo_record end %1 $wo_origin $room_id $wo_received $wo_leg_steps
+    };
+    #SHOWME {[Woznica] Zakonczono zlecenie $wo_client: %1.};
+    wo_clear_order
+}
+
+#ALIAS {wo_tick}
+{
+    #IF {!$wo_enabled} {#RETURN};
+    #LOCAL {now} {};
+    #FORMAT {now} {%T} {};
+    #IF {"$wo_decl_name" !== "" && $now >= $wo_decl_until}
+    {
+        #SHOWME {[Woznica] Nie udalo sie odmienic $wo_decl_name.};
+        #VARIABLE {wo_decl_name} {};
+        #VARIABLE {wo_decl_active} {0};
+        #UNVARIABLE {wo_queue[$wo_queue_first]};
+        #MATH {wo_queue_first} {$wo_queue_first + 1}
+    };
+    wo_dialog;
+    #IF {"$wo_state" == "{idle|blocked}"} {#RETURN};
+    #IF {$wo_bag_wait && $now >= $wo_io_until} {wo_block Brak potwierdzenia zamkniecia plecaka;#RETURN};
+    #IF {$wo_count_index > 0 && $now >= $wo_io_until} {wo_block Brak konca liczenia monet;#RETURN};
+    #IF {"$wo_state" == "pay" && $now >= $wo_wait_until} {wo_end brak_wplaty;#RETURN};
+    #IF {$wo_hire_until > 0 && $now >= $wo_hire_until} {wo_end koniec_wynajmu;#RETURN};
+    #IF {$wo_stop_until > 0 && $now >= $wo_stop_until} {wo_end koniec_postoju;#RETURN};
+    #IF {$wo_ready_until > 0 && $now >= $wo_ready_until} {wo_end brak_gotowosci;#RETURN};
+    #IF {"$wo_state" == "moving"}
+    {
+        wo_can_ride;
+        #IF {!$wo_ride_ok || "$nav_mode" != "woz"} {wo_pause Jazda przerwana}
+    }
+}
+
+#ALIAS {/wo}
+{
+    #SWITCH {"%1"}
+    {
+        #CASE {"on"}
+        {
+            #IF {!$wo_enabled}
+            {
+                #VARIABLE {wo_enabled} {1};
+                #TICKER {wo_clock} {wo_tick} {1};
+                #SHOWME {[Woznica] Uslugi wlaczone.}
+            }
+        };
+        #CASE {"off"}
+        {
+            wo_end wylaczono;
+            wo_reset;
+            #SHOWME {[Woznica] Uslugi wylaczone.}
+        };
+        #CASE {"anuluj"} {wo_end anulowano};
+        #CASE {"status"}
+        {
+            #SHOWME {[Woznica] ON=$wo_enabled | $wo_state | klient $wo_client | cel $wo_goal | oplata $wo_received/$wo_price mdz | druzyna $wo_team_ok | pasazer $wo_client_seat | wynajem do $wo_hire_until}
+        };
+        #CASE {"config"} {#IF {"%2" == ""} {wo_show_config} {wo_set_config %2 %3}};
+        #CASE {"skrot"} {wo_set_shortcut %2 %3};
+        #CASE {"skroty"}
+        {
+            #LOCAL {key} {};
+            #FOREACH {*wo_shortcuts[]} {key} {#SHOWME {$key -> $wo_shortcuts[$key]}}
+        };
+        #CASE {"stats"}
+        {
+            #LOCAL {rows} {};
+            #SCRIPT {rows} {python3 woznica.py stats};
+            #LOCAL {i} {};
+            #FOREACH {*rows[]} {i} {#LINE IGNORE {#SHOWME {$rows[$i]}}}
+        };
+        #DEFAULT
+        {
+            #SHOWME {/wo on|off|status|anuluj|stats};
+            #SHOWME {/wo config stawka|minuta|platnosc|postoj|gotowosc|timeout WARTOSC};
+            #SHOWME {/wo skrot NAZWA ID | /wo skroty}
+        }
+    }
+}
+#ALIAS {wo_show_config}
+{
+    #SHOWME {[Woznica] stawka=$wo_config[stawka] minuta=$wo_config[minuta] mdz | platnosc=$wo_config[platnosc] postoj=$wo_config[postoj] gotowosc=$wo_config[gotowosc] timeout=$wo_config[timeout] s}
+}
+#ALIAS {wo_set_config}
+{
+    #IF {"%1" != "{stawka|minuta|platnosc|postoj|gotowosc|timeout}" || "%2" != "{[1-9][0-9]{0,5}}"}
+    {
+        #SHOWME {[Woznica] Nieprawidlowa opcja lub wartosc. Podaj dodatnia liczbe calkowita.};
+        #RETURN
+    };
+    #CLASS {wo_config} OPEN;
+    #VARIABLE {wo_config[%1]} {%2};
+    #CLASS {wo_config} CLOSE;
+    #CLASS {wo_config} WRITE {woznica-config.tin};
+    #SHOWME {[Woznica] Zapisano %1 = %2.}
+}
+#ALIAS {wo_set_shortcut}
+{
+    #IF {"%1" != "{[a-z][a-z0-9_-]*}" || "%2" != "{[1-9][0-9]{0,8}}"} {#SHOWME {Uzycie: /wo skrot NAZWA ID};#RETURN};
+    #LOCAL {wo_job_arg} {%2};
+    wo_quote;
+    #IF {!$wo_quote_ok && $wo_quote_id != %2} {#SHOWME {[Woznica] Brak trasy wozem z aktualnej lokacji.};#RETURN};
+    #CLASS {wo_config} OPEN;
+    #VARIABLE {wo_shortcuts[%1]} {%2};
+    #CLASS {wo_config} CLOSE;
+    #CLASS {wo_config} WRITE {woznica-config.tin};
+    #SHOWME {[Woznica] Zapisano skrot %1 -> %2.}
+}
+
+#NOP Dotychczasowy operatorowy alias stawki w zlocie, przeliczany na miedziaki.;
+#ALIAS {/woz stawka %1}
+{
+    #IF {"%1" != "{[1-9][0-9]{0,3}}"} {#SHOWME {Uzycie: /woz stawka LICZBA_ZLOTYCH};#RETURN};
+    #LOCAL {amount} {};
+    #MATH {amount} {%1 * 240};
+    wo_set_config stawka $amount
+}
+#ALIAS {/woz licz %1}
+{
+    #IF {"%1" != "{[0-9]{1,6}}"} {#RETURN};
+    #LOCAL {amount} {};
+    #MATH {amount} {%1 * $wo_config[stawka]};
+    #SHOWME {[Woznica] Koszt %1 odcinkow: @wo_money{$amount}}
+}

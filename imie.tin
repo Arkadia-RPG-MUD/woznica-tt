@@ -98,15 +98,19 @@ ark_name_reset
     #VARIABLE {ark_decl} {};
     #UNTICKER {ark_decl_timer};
     #FORMAT {ark_decl_name} {%l} {%2};
+    wo_decl_header;
     #IF {"$ark_name_key" != "" && "$ark_decl_name" == "$ark_name_key"}
     {
         #VARIABLE {ark_decl_active} {1};
         #DELAY {ark_decl_timer} {#VARIABLE {ark_decl_active} {0}} {5}
     }
 }
-#ACTION {^{[ >]*}{Mianownik|Dopelniacz|Celownik|Biernik|Narzednik|Miejscownik}{: +}{[a-zA-ZĄąĆćĘęŁłŃńÓóŚśŹźŻż-]+}{[,.] *}$}
+#ACTION {^{[ >]*}{Mianownik|Dopelniacz|Celownik|Biernik|Narzednik|Miejscownik}{: +}{[a-zA-ZĄąĆćĘęŁłŃńÓóŚśŹźŻż -]+}{[,.] *}$}
 {
-    #IF {$ark_decl_active == 1} {ark_name_form %2 %4}
+    #LOCAL {decl_case} {%2};
+    #LOCAL {decl_value} {%4};
+    #IF {$ark_decl_active == 1} {ark_name_form $decl_case {$decl_value}};
+    wo_decl_form $decl_case {$decl_value}
 }
 #ALIAS {ark_name_form}
 {

@@ -55,7 +55,8 @@
 #ALIAS {nav_abort}
 {
     nav_stop;
-    #SHOWME {<138>[Chodzik] Przerwano: %0. Sprawdz /lokacja, potem /dalej.<088>}
+    #SHOWME {<138>[Chodzik] Przerwano: %0. Sprawdz /lokacja, potem /dalej.<088>};
+    #IF {$wo_enabled && "$wo_state" == "moving"} {wo_pause Przerwanie trasy}
 }
 
 #ALIAS {nav_timeout}
@@ -82,6 +83,11 @@
     {
         nav_abort Zmiana pozycji przed kolejnym krokiem;
         #RETURN
+    };
+    #IF {$wo_enabled && "$wo_state" == "moving"}
+    {
+        wo_can_ride;
+        #IF {!$wo_ride_ok} {wo_pause Brak gotowosci pasazera;#RETURN}
     };
     #VARIABLE {nav_phase} {moving};
     #VARIABLE {nav_leg_start} {$nav_index};
@@ -111,13 +117,15 @@
     }
     {
         #SHOWME {<118>[Idz] Osiagnieto lokacje $room_id ($room_state).<088>}
-    }
+    };
+    wo_nav_finished
 }
 
 #NOP Rozlicz zmiane pozycji raz. Woz moze przeskoczyc pakiet na tej samej trasie.;
 #ALIAS {nav_arrival}
 {
     #IF {"$nav_phase" == "query" || "$nav_phase" == "settle" || "$nav_mode" == "idle"} {#RETURN};
+    wo_nav_progress;
     #IF {$room_id == $nav_plan_target} {nav_finish;#RETURN};
     #IF {$room_id != $nav_steps[$nav_index][to]}
     {
@@ -190,6 +198,11 @@
     #VARIABLE {nav_request_preview} {%3};
     #VARIABLE {nav_request_delay} {%4};
     #IF {"$nav_request_mode" != "idz" && "$nav_request_mode" != "woz"} {#RETURN};
+    #IF {$wo_enabled && "$wo_state" != "idle" && !$nav_request_preview}
+    {
+        #SHOWME {[Woznica] Aktywne zlecenie. /wo status lub /wo anuluj.};
+        #RETURN
+    };
     #IF {$map_ready != 1 || $ark_movement_ready != 1}
     {
         #SHOWME {[Chodzik] Sprawdz mape i plik arkadia-ruch.tin.};
@@ -314,17 +327,25 @@
     #VARIABLE {nav_args_ok} {0};
     #REGEX {$nav_requested_mode $room_id $nav_target} {^{(?:idz|woz) [1-9][0-9]* (?:[1-9][0-9]*|i[0-9a-f]+)}$} {#VARIABLE {nav_args_ok} {1}};
     #IF {$nav_args_ok == 0} {nav_abort Niepoprawne parametry trasy;#RETURN};
+    #IF {$wo_enabled && "$wo_state" == "moving" && "$wo_mode" == "kurs" && $wo_leg_steps == 0 && $room_id != $wo_origin}
+    {
+        nav_abort GMCP zmienil start oplaconego kursu;
+        #RETURN
+    };
     #SCRIPT {python3 nav.py $nav_requested_mode $room_id $nav_target};
     #IF {$nav_plan_ok != 1}
     {
         nav_reset;
         #SHOWME {[Chodzik] Nie uruchomiono trasy.};
+        #IF {$wo_enabled && "$wo_state" == "moving"} {wo_pause Brak trasy};
         #RETURN
     };
     #SHOWME {<118>[Chodzik] $nav_requested_mode: $room_id -> $nav_plan_target | $nav_plan_n odcinkow.<088>};
-    #IF {$nav_preview == 0 && "$nav_requested_mode" == "woz"}
+    #IF {$nav_preview == 0 && "$nav_requested_mode" == "woz" && "$wo_state" == "idle"}
     {
-        woz_zglos_oferte
+        #LOCAL {fare} {};
+        #MATH {fare} {$nav_plan_n * $wo_config[stawka]};
+        #SHOWME {[Woz] Koszt trasy wedlug cennika: @wo_money{$fare}}
     };
     #IF {$nav_preview == 1}
     {

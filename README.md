@@ -1,4 +1,105 @@
-# Woźnica 0.4.4 dla TinTin++
+# Woźnica 0.5.0 dla TinTin++
+
+## Usługi woźnicy (dev 0.5.0)
+
+Moduł działa po włączeniu `/wo on`, po każdym zalogowaniu trzeba go włączyć
+ponownie. Zajmuje się jednym zleceniem jednocześnie, od rezerwacji aż do
+zakończenia. Rozmowy z innymi osobami są obsługiwane kolejno. W trakcie
+liczenia monet odpowiedzi na pozostałe pytania czekają w kolejce.
+
+### Polecenia klienta (w grze)
+
+| Polecenie | Działanie |
+| --- | --- |
+| `pomoc` | Krótkie instrukcje, również po nierozpoznanym pytaniu skierowanym do woźnicy |
+| `cele` | Skróty usług woźnicy |
+| `wycen novigrad` / `wycen 1234` | Cena i liczba odcinków przejezdnych wozem od aktualnego miejsca |
+| `zamow novigrad` / `zamow 1234` | Rezerwacja pojedynczego kursu i wycena |
+| `wycen czas 15` / `zamow czas 15` | Wycena lub wynajem na 15 minut |
+| `zamow CEL` / `cel CEL` | Ustawienie kolejnego celu w ramach opłaconego wynajmu czasowego na postoju |
+| `jedz` | Rozpoczęcie lub wznowienie opłaconego przejazdu |
+| `stop` | Postój na ustawiony czas, bez automatycznego wznowienia |
+
+Woźnica reaguje na wiadomości skierowane bezpośrednio do niego
+(`mowi do ciebie`, `szepcze do ciebie`). Numer lokacji można podać
+wyłącznie szeptem. Pozostałe polecenia można również wypowiedzieć.
+Odmiana nazwy postaci jest odczytywana przez `odmien` i zapamiętywana
+w pamięci sesji. Odpowiedzi są wysyłane do celownika, zaproszenia i
+dołączenie dopełniaczem. Przed przyjęciem zamówienia identyfikator klienta
+musi zostać jednoznacznie dopasowany do widocznego obiektu w GMCP.
+
+Wycena używa skierowanej sieci `woz_routes.lua` i tego samego algorytmu
+najkrótszej trasy co chodzik. Nie zmienia aktywnego planu jazdy. Cel
+liczbowy jest dokładnym ID TinTin++/mapy Mudleta. Dla nazw najpierw
+sprawdzane są skróty usług, potem wspólne skróty z `skroty.tin`.
+Jeśli dokładny wspólny skrót jest nieprzejezdny, sprawdzany jest jego
+odpowiednik zakończony `w`, np. `noviw`. Domyślny skrót usług
+`novigrad` wskazuje lokację 836 (tablica). Cena dotyczy odcinków
+od miejsca startu, bez naliczania opłaty za samą lokację startową.
+
+### Obsługa i konfiguracja
+
+| Polecenie | Działanie / domyślna wartość |
+| --- | --- |
+| `/wo on`, `/wo off` | Włączenie lub zakończenie usług |
+| `/wo status` | Etap zlecenia, klient, cel, saldo, drużyna, miejsce i koniec wynajmu |
+| `/wo anuluj` | Zatrzymanie i zwolnienie rezerwacji przez operatora |
+| `/wo config` | Bieżące ustawienia |
+| `/wo config stawka 240` | Stawka za jeden odcinek w miedziakach (1 złota) |
+| `/wo config minuta 240` | Stawka za minutę wynajmu w miedziakach (1 złota) |
+| `/wo config platnosc 120` | Czas oczekiwania na wpłatę od chwili przygotowania sakwy, w sekundach |
+| `/wo config postoj 60` | Maksymalny postój po poleceniu stop, w sekundach |
+| `/wo config gotowosc 120` | Czas na dołączenie i pierwszy wyjazd po zapłacie, w sekundach |
+| `/wo config timeout 45` | Czas oczekiwania na zamknięcie plecaka lub kolejny wynik liczenia |
+| `/wo skrot NAZWA ID` | Zapis skrótu usługi, jeśli do celu można dojechać wozem z aktualnej lokacji |
+| `/wo skroty` | Lista własnych skrótów usług |
+| `/wo stats` | Statystyki klientów |
+
+Ustawienia i skróty usług zapisują się w prywatnym pliku
+`woznica-config.tin`. Dotychczasowe `/woz stawka LICZBA_ZLOTA` i
+`/woz licz ODCINKI` nadal korzystają z tego samego cennika.
+
+Przelicznik to 1 mithrylowa = 24 000 miedziaków, 1 złota = 240,
+1 srebrna = 12. Woźnica prosi o wpłatę dopiero po przeniesieniu monet
+do własnego plecaka, potwierdzeniu jego zamknięcia i stwierdzeniu
+zerowego salda we wszystkich czterech nominałach. Każde `policz`
+czeka na `Doliczyles sie ...` dla właściwego nominału lub
+`Nie widzisz tu niczego takiego.`. Kolejne wpłaty w trakcie liczenia
+powodują ponowne przeliczenie całego salda. Przy niedopłacie klient
+otrzymuje brakującą kwotę, a przy nadpłacie podziękowanie. Monety od
+innej osoby albo niejednoznaczny wynik wstrzymują rozliczenie do
+ręcznej decyzji. W trakcie liczenia nie wydawaj ręcznie poleceń
+dotyczących ekwipunku ani innych poleceń policz. Jeżeli rezerwacja
+wygaśnie po częściowej wpłacie, ostatnie potwierdzone saldo pozostaje
+w dzienniku do ręcznego rozliczenia. Skrypt nie wysyła automatycznych
+zwrotów.
+
+Po pełnej wpłacie woźnica zaprasza klienta do drużyny, może też
+przyjąć zaproszenie klienta. Aktualne członkostwo potwierdza GMCP
+`Objects.Nums/Data`. Woźnica zajmuje miejsce w pojeździe po
+potwierdzeniu drużyny; klient zajmuje miejsce sam. Do wyjazdu konieczne
+są potwierdzone komunikaty siadania w pojeździe tego samego typu oraz
+polecenie `jedz` od klienta. Jeżeli dostępne są opisy obu miejsc,
+muszą być zgodne. Zsiadanie, utrata drużyny lub przerwanie chodzika
+wstrzymują jazdę. Po upływie limitu postoju zlecenie jest kończone.
+Automatyczne wpłaty, wyjazdy i wstępowanie do drużyny nie działają,
+gdy moduł usług jest wyłączony.
+
+Przy wynajmie czasowym zegar biegnie od pełnej wpłaty; postoje
+wchodzą do wykupionego czasu. Po dojeździe do celu pojedynczego
+kursu woźnica opuszcza drużynę. W wynajmie czasowym drużyna jest
+utrzymywana pomiędzy kolejnymi celami aż do zakończenia usługi
+(w tym po wygaśnięciu limitu postoju). Po zakończeniu rezerwacji,
+utracie połączenia lub wyłączeniu automatu nie następuje samoczynne
+wznowienie starego kursu.
+
+Dziennik `woznica-statystyki.jsonl` zapisuje daty, wpłaty, zakończenia
+i zrealizowane przejazdy wraz z ich początkiem, celem i liczbą
+potwierdzonych odcinków. `/wo stats` podsumowuje osobno liczbę
+ukończonych kursów, opłacone zlecenia, wynajmy, wpływy, odcinki i
+wykupione minuty dla każdego klienta. Kluczem jest rozpoznana nazwa
+lub opis z chwili zamówienia (ta sama osoba rozpoznana później
+pod inną nazwą może mieć osobny wpis).
 
 ## Aktualizacja w wersji 0.4.4
 

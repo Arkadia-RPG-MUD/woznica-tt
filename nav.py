@@ -113,6 +113,18 @@ def main():
                 if any(line.startswith(prefix) for line in file):
                     print("#VARIABLE {nav_short_valid} {1}")
         return
+    if len(sys.argv) == 4 and sys.argv[1] == "quote":
+        _, start_text, target_text = sys.argv[1:]
+        rooms, _, ids, _ = load_map()
+        graph, _ = load_wagon(ids)
+        start, target = resolve(start_text, ids), resolve(target_text, ids)
+        if start in graph and target in graph:
+            steps = find(rooms, graph, start, target, True)
+            if steps is not None:
+                print("#VARIABLE {wo_quote_id} {%d}" % target)
+                print("#VARIABLE {wo_quote_steps} {%d}" % len(steps))
+                print("#VARIABLE {wo_quote_ok} {1}")
+        return
     mode, start_text, target_text = sys.argv[1:]
     rooms, graph, ids, masks = load_map()
     start, target = resolve(start_text, ids), resolve(target_text, ids)

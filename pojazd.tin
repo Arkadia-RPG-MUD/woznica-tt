@@ -15,6 +15,8 @@
 {
     #IF {"$nav_mode" != "woz" || "$nav_phase" != "moving" || $nav_plan_target < 1} {#RETURN};
     #VARIABLE {ark_seat} {poza};
+    #VARIABLE {wo_driver_vehicle} {};
+    #IF {$wo_enabled && "$wo_state" == "moving"} {wo_pause Brak miejsca w pojezdzie;#RETURN};
     #IF {$nav_board_retried == 1}
     {
         nav_reset;
@@ -71,6 +73,8 @@
 #ALIAS {ark_dismount}
 {
     #VARIABLE {ark_seat} {poza};
+    #VARIABLE {wo_driver_vehicle} {};
+    #IF {$wo_enabled && "$wo_state" == "moving"} {wo_pause Woznica zsiadl};
     #IF {"$nav_mode" == "woz"} {nav_reset};
     #VARIABLE {ark_driving} {0};
     #VARIABLE {ark_pair} {none};
@@ -110,8 +114,18 @@
 }
 
 #NOP Tylko komunikaty o wlasnej postaci. Akceptuj rowniez pojazd bez przymiotnikow.;
-#ACTION {^{[ >]*Siadasz (?:w|na) (?:[^.!?]+ )?bryczce[.!]? *}$} {ark_board bryczka}
-#ACTION {^{[ >]*Siadasz (?:w|na) (?:[^.!?]+ )?wozie[.!]? *}$} {ark_board woz}
+#ACTION {^{[ >]*Siadasz (?:w|na) }{(?:[^.!?]+ )?bryczce}{[.!]? *}$}
+{
+    #LINE SUBSTITUTE {arguments;secure} {#VARIABLE {wo_driver_vehicle} {%%2}};
+    #FORMAT {wo_driver_vehicle} {%l} {$wo_driver_vehicle};
+    ark_board bryczka
+}
+#ACTION {^{[ >]*Siadasz (?:w|na) }{(?:[^.!?]+ )?wozie}{[.!]? *}$}
+{
+    #LINE SUBSTITUTE {arguments;secure} {#VARIABLE {wo_driver_vehicle} {%%2}};
+    #FORMAT {wo_driver_vehicle} {%l} {$wo_driver_vehicle};
+    ark_board woz
+}
 #ACTION {^{[ >]*(?:Zsiadasz|Wstajesz) z (?:[^.!?]+ )?(?:wozu|bryczki)[.!]? *}$} {ark_dismount}
 
 #ALIAS {ark_seat_status}
