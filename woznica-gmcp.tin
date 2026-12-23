@@ -39,6 +39,8 @@
 #READ {stan.tin}
 #READ {okna.tin}
 
+#READ {woznica-automat.tin}
+
 #ALIAS {/wersja}
 {
     #SHOWME {[Woznica] $ark_version | chodzik $nav_version | pojazd $ark_vehicle_version | imie $ark_name_version | stan $ark_bar_version}
