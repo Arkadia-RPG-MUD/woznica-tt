@@ -1,0 +1,63 @@
+# TinTin++: stawka za jedną lokację (domyślnie 1 złoto).
+# /woz stawka 5  - ustawia stawkę na 5 złota za lokację
+# /woz licz 3    - oblicza koszt przejazdu przez 3 lokacje
+# Cena /woz CEL jest obliczana automatycznie z liczby odcinków trasy.
+#VARIABLE {woz_stawka} {1}
+#VARIABLE {woz_ostatni_cel} {0}
+#VARIABLE {woz_ostatnia_trasa} {0}
+#VARIABLE {woz_ostatnia_stawka} {0}
+
+#FUNCTION {woz_wylicz_stawke}
+{
+	#LOCAL {liczba_lokacji} {%1};
+	#MATH {koszt} {$liczba_lokacji * $woz_stawka};
+	#RETURN {$koszt}
+}
+
+#FUNCTION {woz_sformuluj_oferte}
+{
+	#LOCAL {koszt} {%1};
+	#IF {$koszt == 1}
+	{
+		#RETURN {Za ten przejazd proszę tylko 1 złoto.}
+	};
+	#RETURN {Za $nav_plan_n lokacji potrzeba $koszt złota.}
+}
+
+#ALIAS {/woz stawka *}
+{
+	#IF {%1 < 0}
+	{
+		#SHOWME {Stawka nie może być ujemna. Użycie: /woz stawka <złoto za lokację>}
+	}
+	{
+		#MATH {woz_stawka} {%1};
+		#SHOWME {Ustawiono stawkę: $woz_stawka złota za lokację.}
+	}
+}
+
+#ALIAS {/woz licz *}
+{
+	#IF {%1 < 0}
+	{
+		#SHOWME {Liczba lokacji nie może być ujemna. Użycie: /woz licz <liczba lokacji>}
+	}
+	{
+		#LOCAL {woz_koszt} {@woz_wylicz_stawke{%1}};
+		#SHOWME {Stawka za przejazd przez %1 lokacji: $woz_koszt złota.}
+	}
+}
+
+#ALIAS {woz_zglos_oferte}
+{
+	#IF {$nav_plan_n < 1} {#RETURN};
+	#IF {$woz_ostatni_cel == $nav_plan_target && $woz_ostatnia_trasa == $nav_plan_n && $woz_ostatnia_stawka == $woz_stawka} {#RETURN};
+	#VARIABLE {woz_ostatni_cel} {$nav_plan_target};
+	#VARIABLE {woz_ostatnia_trasa} {$nav_plan_n};
+	#VARIABLE {woz_ostatnia_stawka} {$woz_stawka};
+	#LOCAL {woz_koszt} {@woz_wylicz_stawke{$nav_plan_n}};
+	#LOCAL {woz_oferta} {@woz_sformuluj_oferte{$woz_koszt}};
+	#SHOWME {[Woz] $woz_oferta};
+	#SEND {powiedz $woz_oferta}
+}
+

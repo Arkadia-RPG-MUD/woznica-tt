@@ -322,6 +322,10 @@
         #RETURN
     };
     #SHOWME {<118>[Chodzik] $nav_requested_mode: $room_id -> $nav_plan_target | $nav_plan_n odcinkow.<088>};
+    #IF {$nav_preview == 0 && "$nav_requested_mode" == "woz"}
+    {
+        woz_zglos_oferte
+    };
     #IF {$nav_preview == 1}
     {
         #IF {$nav_plan_n > 0}
