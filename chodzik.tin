@@ -14,6 +14,10 @@
 #IF {&{nav_stop_delay} == 0} {#VARIABLE {nav_stop_delay} {0.80}}
 #IF {&{nav_junction_delay} == 0} {#VARIABLE {nav_junction_delay} {0.30}}
 #IF {&{nav_timeout_seconds} == 0} {#VARIABLE {nav_timeout_seconds} {10}}
+#IF {&{nav_bridge_timeout} == 0} {#VARIABLE {nav_bridge_timeout} {30}}
+#VARIABLE {nav_bridge_pass} {0}
+#VARIABLE {nav_bridge_from} {0}
+#VARIABLE {nav_bridge_step} {0}
 #NOP 1 = sledzenie po wyjsciach, 0 = wylaczne potwierdzenia po hashu GMCP.;
 #IF {&{nav_track_unhashed} == 0} {#VARIABLE {nav_track_unhashed} {1}}
 #IF {&{nav_sync_timeout} == 0} {#VARIABLE {nav_sync_timeout} {1.0}}
@@ -28,6 +32,10 @@
     #UNTICKER {nav_board_alt_timer};
     #VARIABLE {nav_board_target} {0};
     #VARIABLE {nav_board_retried} {0};
+    #UNTICKER {nav_bridge_timer};
+    #VARIABLE {nav_bridge_pass} {0};
+    #VARIABLE {nav_bridge_from} {0};
+    #VARIABLE {nav_bridge_step} {0};
     #UNTICKER {nav_next_timer};
     #UNTICKER {nav_timeout_timer};
     #UNTICKER {nav_junction_timer};
@@ -89,6 +97,15 @@
         wo_can_ride;
         #IF {!$wo_ride_ok} {wo_pause Brak gotowosci pasazera;#RETURN}
     };
+    #IF {"$nav_mode" == "woz" && "$nav_steps[$nav_index][bridge]" != ""}
+    {
+        #IF {$nav_bridge_pass != 1}
+        {
+            nav_bridge_begin;
+            #RETURN
+        };
+        #VARIABLE {nav_bridge_pass} {0}
+    };
     #VARIABLE {nav_phase} {moving};
     #VARIABLE {nav_leg_start} {$nav_index};
     #VARIABLE {nav_cmd} {$nav_steps[$nav_index][cmd]};
@@ -126,6 +143,8 @@
 #ALIAS {nav_arrival}
 {
     #IF {"$nav_phase" == "query" || "$nav_phase" == "settle" || "$nav_mode" == "idle"} {#RETURN};
+    #IF {"$nav_phase" == "{bridge_check|bridge_wait}"}
+    {nav_abort Zmiana lokacji podczas otwierania mostu;#RETURN};
     wo_nav_progress;
     #IF {$room_id == $nav_plan_target} {nav_finish;#RETURN};
     #IF {$room_id != $nav_steps[$nav_index][to]}

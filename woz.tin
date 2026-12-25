@@ -5,6 +5,82 @@
 #VARIABLE {nav_retried} {0}
 #VARIABLE {nav_leg_start} {0}
 
+#NOP Mosty wozowe: zatrzymaj sie, odczytaj aktualne wyjscia, otworz i poczekaj.;
+#ALIAS {nav_bridge_begin}
+{
+    #IF {"$nav_mode" != "woz" || "$nav_phase" != "pause" || $room_id != $nav_at} {#RETURN};
+    #IF {"$ark_seat" == "poza"}
+    {
+        #NOP Uzyj dotychczasowej procedury wsiadania, zanim otworzysz most.;
+        #VARIABLE {nav_phase} {moving};
+        ark_board_required bryczce;
+        #RETURN
+    };
+    #VARIABLE {nav_bridge_from} {$room_id};
+    #VARIABLE {nav_bridge_step} {$nav_index};
+    #VARIABLE {nav_bridge_pass} {0};
+    #VARIABLE {nav_phase} {bridge_check};
+    #VARIABLE {ark_driving} {0};
+    #UNTICKER {nav_next_timer};
+    #UNTICKER {nav_timeout_timer};
+    #UNTICKER {nav_junction_timer};
+    #UNTICKER {nav_cross_timer};
+    #UNTICKER {nav_recovery_timer};
+    #SEND {zatrzymaj woz};
+    #SHOWME {[Most] Sprawdzam przeprawe $room_id -> $nav_steps[$nav_index][to].};
+    #DELAY {nav_bridge_timer} {nav_bridge_timeout} {$nav_bridge_timeout};
+    ark_query_room
+}
+
+#ALIAS {nav_bridge_timeout}
+{
+    #IF {"$nav_mode" == "woz" && "$nav_phase" == "{bridge_check|bridge_wait}"}
+    {nav_abort Brak potwierdzenia otwarcia mostu}
+}
+
+#NOP Wolac tylko po swiezym Room.Info; nie korzystac z wyjsc poprzedniej lokacji.;
+#ALIAS {nav_bridge_room_info}
+{
+    #IF {"$nav_mode" != "woz" || "$nav_phase" != "{bridge_check|bridge_wait}"} {#RETURN};
+    #IF {$room_new_id > 0 && $room_new_id != $nav_bridge_from}
+    {
+        ark_accept $room_new_id gmcp sync;
+        nav_abort Zmiana lokacji podczas otwierania mostu;
+        #RETURN
+    };
+    #IF {$room_new_id != $nav_bridge_from || $room_id != $nav_bridge_from || $nav_index != $nav_bridge_step} {#RETURN};
+    ark_accept $room_new_id gmcp sync;
+    #IF {!&{room_data[exits]}} {#RETURN};
+    ark_exit_mask;
+    #IF {$ark_mask == 0} {#RETURN};
+    #IF {($ark_mask & $nav_steps[$nav_index][bridge_bit]) != 0}
+    {nav_bridge_confirm;#RETURN};
+    #IF {"$nav_phase" != "bridge_check"} {#RETURN};
+    #VARIABLE {nav_phase} {bridge_wait};
+    #UNTICKER {nav_bridge_timer};
+    #DELAY {nav_bridge_timer} {nav_bridge_timeout} {$nav_bridge_timeout};
+    #SHOWME {[Most] Otwieram: $nav_steps[$nav_index][bridge]. Czekam na potwierdzenie.};
+    #SEND {$nav_steps[$nav_index][bridge]}
+}
+
+#ALIAS {nav_bridge_confirm}
+{
+    #IF {"$nav_mode" != "woz" || "$nav_phase" != "{bridge_check|bridge_wait}"} {#RETURN};
+    #IF {$room_id != $nav_bridge_from || $nav_index != $nav_bridge_step || $nav_at != $room_id}
+    {nav_abort Zmiana pozycji na moscie;#RETURN};
+    #UNTICKER {nav_bridge_timer};
+    #VARIABLE {nav_bridge_pass} {1};
+    #VARIABLE {nav_phase} {pause};
+    #SHOWME {[Most] Przeprawa otwarta. Wznawiam jazde.};
+    nav_send_next
+}
+
+#NOP Samo rozpoczecie wysuwania nie wystarczy do wznowienia jazdy.;
+#ACTION {^{[ >]*Mo[zż]na teraz bezpiecznie przej[sś][cć] na drug[aą] stron[eę][.!] *}$}
+{
+    #IF {"$nav_phase" == "bridge_wait"} {nav_bridge_confirm}
+}
+
 #ALIAS {nav_woz_pause}
 {
     #UNTICKER {nav_next_timer};

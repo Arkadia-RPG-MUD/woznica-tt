@@ -15,15 +15,15 @@ SAFE_CMD = re.compile(r"[\wąćęłńóśźżĄĆĘŁŃÓŚŹŻ .,'!?()-]+")
 ROOM = re.compile(r'^    \["(i[0-9a-f]+)"\] = \{\n(.*?)^    \},?\s*$', re.M | re.S)
 EDGE = re.compile(r'^        (\w+) = "(i[0-9a-f]+)",?\s*$', re.M)
 
-# Mosty wysuwane w Zachodnim Mahakamie. Wspoldzielona baza moze zawierac
-# poprawnie nagrany przejazd po otwarciu mostu, ale automat ma je omijac.
-# Uzywamy stabilnych internal_id, niezaleznie od numeracji mapy i aktualizacji
-# woz_routes.lua. Zakaz dotyczy obu kierunkow, nie calej lokacji.
-WAGON_BLOCKED_LINKS = {
-    frozenset(("ie5702efe4", "i02649bd17")),  # 1380 <-> 1419
-    frozenset(("id585c5e0f", "i42eb9a32f")),  # 1137 <-> 1549
+# Mosty wysuwane w Zachodnim Mahakamie. Kazdy kierunek ma osobna
+# komende otwarcia. Klucze to stabilne internal_id (nie numery lokacji).
+WAGON_BRIDGE_ACTIONS = {
+    ("ie5702efe4", "i02649bd17"): "pociagnij line",  # 1380 -> 1419
+    ("i02649bd17", "ie5702efe4"): "uderz w dzwon",  # 1419 -> 1380
+    ("id585c5e0f", "i42eb9a32f"): "pociagnij line",  # 1137 -> 1549
+    ("i42eb9a32f", "id585c5e0f"): "uderz w dzwon",  # 1549 -> 1137
 }
-WAGON_BRIDGE_ROOMS = set().union(*WAGON_BLOCKED_LINKS)
+WAGON_BRIDGE_ROOMS = {room for edge in WAGON_BRIDGE_ACTIONS for room in edge}
 
 
 def load_map():
@@ -59,14 +59,13 @@ def load_wagon(ids):
     graph, force = {}, set()
     for key, block in rows.items():
         rid = ids[key]
-        # Wymusz postoj rowniez przy mostach (gdy sa otwarte, fizyczne
-        # rozdroze moze sie roznic od grafu po odfiltrowaniu przejsc).
+        # Wymusz postoj na wszystkich brzegach, zanim nastepny odcinek
+        # zostanie uruchomiony. Most moze byc w tej chwili zamkniety.
         if "force_stop = true" in block or key in WAGON_BRIDGE_ROOMS:
             force.add(rid)
         graph[rid] = [(ids[target], DIR[direction], 1)
                       for direction, target in EDGE.findall(block)
-                      if (direction in DIR and target in rows and
-                          frozenset((key, target)) not in WAGON_BLOCKED_LINKS)]
+                      if direction in DIR and target in rows]
     return graph, force
 
 
@@ -212,6 +211,9 @@ def main():
         raise ValueError("Brak dostepnej trasy.")
     print("#VARIABLE {nav_plan_target} {%d}" % target)
     print("#VARIABLE {nav_plan_n} {%d}" % len(steps))
+    bridge_actions = ({(ids[a], ids[b]): action
+                       for (a, b), action in WAGON_BRIDGE_ACTIONS.items()
+                       if a in ids and b in ids} if wagon else {})
     previous = start
     for i, (v, cmd) in enumerate(steps, 1):
         # Woz sam pokonuje zakrety na jednoznacznym dwukierunkowym trakcie.
@@ -221,9 +223,11 @@ def main():
         stop = wagon and v in force
         cross = wagon and (len(outgoing) > 2 or
                            (i < len(steps) and steps[i][1] != cmd and not simple_road))
+        bridge = bridge_actions.get((previous, v), "")
         previous = v
-        print("#VARIABLE {nav_steps[%d]} {{to}{%d}{cmd}{%s}{mask}{%d}{stop}{%d}{cross}{%d}}" %
-              (i, v, cmd, masks[v], int(stop), int(cross)))
+        print("#VARIABLE {nav_steps[%d]} {{to}{%d}{cmd}{%s}{mask}{%d}{stop}{%d}{cross}{%d}{bridge}{%s}{bridge_bit}{%d}}" %
+              (i, v, cmd, masks[v], int(stop), int(cross), bridge,
+               BITS.get(cmd, 0) if bridge else 0))
     print("#VARIABLE {nav_plan_ok} {1}")
 
 

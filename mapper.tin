@@ -232,6 +232,8 @@
         }
     };
     #IF {$map_ready != 1} {#RETURN};
+    #IF {"$nav_mode" == "woz" && "$nav_phase" == "{bridge_check|bridge_wait}"}
+    {nav_bridge_room_info;#RETURN};
     #IF {"$nav_phase" == "boarding"}
     {
         #IF {$room_new_id > 0} {ark_accept $room_new_id gmcp sync};
