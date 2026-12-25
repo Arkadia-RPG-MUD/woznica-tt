@@ -15,6 +15,16 @@ SAFE_CMD = re.compile(r"[\wąćęłńóśźżĄĆĘŁŃÓŚŹŻ .,'!?()-]+")
 ROOM = re.compile(r'^    \["(i[0-9a-f]+)"\] = \{\n(.*?)^    \},?\s*$', re.M | re.S)
 EDGE = re.compile(r'^        (\w+) = "(i[0-9a-f]+)",?\s*$', re.M)
 
+# Mosty wysuwane w Zachodnim Mahakamie. Wspoldzielona baza moze zawierac
+# poprawnie nagrany przejazd po otwarciu mostu, ale automat ma je omijac.
+# Uzywamy stabilnych internal_id, niezaleznie od numeracji mapy i aktualizacji
+# woz_routes.lua. Zakaz dotyczy obu kierunkow, nie calej lokacji.
+WAGON_BLOCKED_LINKS = {
+    frozenset(("ie5702efe4", "i02649bd17")),  # 1380 <-> 1419
+    frozenset(("id585c5e0f", "i42eb9a32f")),  # 1137 <-> 1549
+}
+WAGON_BRIDGE_ROOMS = set().union(*WAGON_BLOCKED_LINKS)
+
 
 def load_map():
     rooms, graph, ids, masks = {}, {}, {}, {}
@@ -49,11 +59,14 @@ def load_wagon(ids):
     graph, force = {}, set()
     for key, block in rows.items():
         rid = ids[key]
-        if "force_stop = true" in block:
+        # Wymusz postoj rowniez przy mostach (gdy sa otwarte, fizyczne
+        # rozdroze moze sie roznic od grafu po odfiltrowaniu przejsc).
+        if "force_stop = true" in block or key in WAGON_BRIDGE_ROOMS:
             force.add(rid)
         graph[rid] = [(ids[target], DIR[direction], 1)
                       for direction, target in EDGE.findall(block)
-                      if direction in DIR and target in rows]
+                      if (direction in DIR and target in rows and
+                          frozenset((key, target)) not in WAGON_BLOCKED_LINKS)]
     return graph, force
 
 

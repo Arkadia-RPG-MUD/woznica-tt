@@ -412,6 +412,14 @@ Polecenie `/woz` działa również przed zajęciem miejsca. Program wyznacza tra
 wyłącznie po skierowanych połączeniach z `woz_routes.lua`. Używa polecenia
 `jedz na KIERUNEK`. Między rozstajami pojazd jedzie sam.
 
+W Zachodnim Mahakamie planowanie wozem omija dwa wysuwane mosty:
+1380 ↔ 1419 oraz 1137 ↔ 1549. Blokada w `nav.py` używa stabilnych
+`internal_id` obu końców i działa w obie strony także po aktualizacji
+`woz_routes.lua` lub konwersji mapy. Przy mostach wymuszany jest postój.
+Pozostałe wyjścia z tych lokacji są dostępne. Wyceny, kursy, powroty
+do zajezdni i objazdy korzystają z tej samej przefiltrowanej sieci.
+Nie zmienia to mapy pieszej ani ręcznego sterowania pojazdem.
+
 Mapper uwzględnia komunikat o kierunku jazdy wozem i aktualizacje GMCP.
 Komunikat o rozstajach, końcu drogi lub zatrzymaniu może poprzedzać
 aktualizację lokacji. Program chwilę czeka na zmianę pozycji, a następnie
