@@ -341,7 +341,7 @@
             #SEND {\xFF\xFA\xC9Core.Supports.Add ["Gmcp_msgs"]\xFF\xF0\}
         }
         {
-            #SHOWME {[Okna] Brak polecenia base64 - rozmowy pozostaja w glownym oknie.}
+            #SHOWME {[Okna] Brak polecenia base64 - historia rozmow z GMCP jest niedostepna.}
         }
     };
     #SEND {\xFF\xFA\xC9Room.Info\xFF\xF0\}

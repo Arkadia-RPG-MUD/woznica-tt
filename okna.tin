@@ -329,12 +329,28 @@ ui_reset
     ui_chat
 }
 
+#NOP Znaki pisane/migane maja tresc wielkimi literami. Nie lap zwyklych gestow.;
+#VARIABLE {ui_sign_pattern} {^{[ >]*[A-ZĄĆĘŁŃÓŚŹŻ][A-Za-zĄąĆćĘęŁłŃńÓóŚśŹźŻż -]* (?:namysla sie nad czyms i kresli|kresli|wymachuje):? [A-ZĄĆĘŁŃÓŚŹŻ][^a-ząćęłńóśźż]*}$}
+
+#NOP Dla zwyklego tekstu telnetowego (nie #SHOWME z GMCP) zachowaj oryginalne kolory.;
+#EVENT {RECEIVED LINE}
+{
+    #LOCAL {sign_plain} {%1};
+    #LOCAL {msg} {%0};
+    #REGEX {$sign_plain} {$ui_sign_pattern}
+    {
+        ui_history_add;
+        #IF {!$ui_chat_end} {ui_chat}
+    }
+}
+
 #ALIAS {ui_message}
 {
     #IF {"$ui_packet[text]" != "{[A-Za-z0-9+/]+={0,2}}"} {#RETURN};
     #LOCAL {kind} {$ui_packet[type]};
     #LOCAL {lines} {};
     #LOCAL {talk} {0};
+    #LOCAL {added} {0};
     #IF {"$kind" == "{comm|emotes}"} {#LOCAL {talk} {1}};
     #NOP Standardowe base64 Arkadii. #SCRIPT z nazwanym wynikiem zwraca dane w osobnych wierszach.;
     #SCRIPT {lines} {printf '%s' '$ui_packet[text]' | base64 -d};
@@ -344,10 +360,16 @@ ui_reset
     {
         #MATH {i} {$i + 1};
         #LOCAL {msg} {$lines[$i]};
-        #IF {$talk} {ui_history_add};
+        #IF {$talk} {ui_history_add;#LOCAL {added} {1}};
+        #ELSEIF {"$kind" != "prompt"}
+        {
+            #LOCAL {sign_plain} {$msg};
+            #REPLACE {sign_plain} {{\x1b\[[0-?]*[ -/]*[@-~]}} {};
+            #REGEX {$sign_plain} {$ui_sign_pattern} {ui_history_add;#LOCAL {added} {1}}
+        };
         #IF {"$kind" == "prompt"} {#SHOWME {$msg\}} {#SHOWME {$msg}}
     };
-    #IF {$talk && !$ui_chat_end} {ui_chat}
+    #IF {$added && !$ui_chat_end} {ui_chat}
 }
 
 #ALIAS {/okno}

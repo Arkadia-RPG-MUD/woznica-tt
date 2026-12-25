@@ -246,10 +246,14 @@ panele są dostępne jako zakładki nad tekstem gry.
 - Mapa: kliknięcie lokacji wskazuje jej ID; kliknięcie `[Idz]` lub `[Woz]`
   uruchamia istniejący chodzik z wybranym celem.
 - Rozmowy: komunikaty GMCP typu `comm` i `emotes`, zachowane w historii
-  ostatnich 100 wierszy. Kółko przewija historię, nagłówek wraca do najnowszych.
+  ostatnich 100 wierszy. Do historii trafiają także wiadomości kreślone
+  lub migane (np. „namysla sie nad czyms i kresli TRAKTACH.”), niezależnie
+  od kategorii GMCP. Rozpoznawane są komunikaty z treścią pisaną wielkimi
+  literami, a nie zwykłe gesty. Kółko przewija historię, nagłówek wraca do najnowszych.
   Tekst gry z GMCP nadal przechodzi przez istniejące triggery oraz główne
   okno gry. Wymaga programu `base64` z systemu Linux. Gdy go brakuje, zwykłe
-  komunikaty gry pozostają w głównym oknie i osobna historia nie jest aktywna.
+  komunikaty gry pozostają w głównym oknie; wyjątkiem są rozpoznane
+  wiadomości kreślone lub migane, także zapisywane z bezpośredniego tekstu gry.
 
 | Komenda | Działanie |
 | --- | --- |
