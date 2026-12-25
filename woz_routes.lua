@@ -564,6 +564,13 @@ return {
         southeast = "i7feac1da8",
       },
     },
+    ["i0405b928f"] = {
+      wagon = true,
+      exits = {
+        east = "id29b2591c",
+        northwest = "i93364812e",
+      },
+    },
     ["i040a99174"] = {
       wagon = true,
       exits = {
@@ -946,6 +953,13 @@ return {
       wagon = true,
       exits = {
         south = "i7785d266d",
+      },
+    },
+    ["i07dce03d6"] = {
+      wagon = true,
+      exits = {
+        southwest = "i51c236bbb",
+        northwest = "if438f829a",
       },
     },
     ["i07ea746e0"] = {
@@ -1586,6 +1600,13 @@ return {
       exits = {
         northeast = "i733ef6a8b",
         west = "i77409cfb6",
+      },
+    },
+    ["i0d30e177e"] = {
+      wagon = true,
+      exits = {
+        east = "i36df19d13",
+        west = "ieedee0ae2",
       },
     },
     ["i0d313d789"] = {
@@ -5055,6 +5076,15 @@ return {
         northwest = "ib29bee366",
       },
     },
+    ["i29590f5fd"] = {
+      wagon = true,
+      exits = {
+        northeast = "if438f829a",
+        southeast = "i51c236bbb",
+        southwest = "i7964c633f",
+        west = "ife4a08b87",
+      },
+    },
     ["i2988577ca"] = {
       wagon = true,
       exits = {
@@ -6347,6 +6377,13 @@ return {
         northwest = "i436aea897",
       },
     },
+    ["i360d47866"] = {
+      wagon = true,
+      exits = {
+        northeast = "ieedee0ae2",
+        southwest = "i50d65c373",
+      },
+    },
     ["i3642da537"] = {
       wagon = true,
       exits = {
@@ -6429,6 +6466,14 @@ return {
       exits = {
         east = "iade7b5c7b",
         west = "i9c532da93",
+      },
+    },
+    ["i36df19d13"] = {
+      wagon = true,
+      exits = {
+        east = "ife4a08b87",
+        southwest = "i93364812e",
+        west = "i0d30e177e",
       },
     },
     ["i36eb95fed"] = {
@@ -9359,6 +9404,13 @@ return {
         northwest = "i7d1e8c98b",
       },
     },
+    ["i50d65c373"] = {
+      wagon = true,
+      exits = {
+        northeast = "i360d47866",
+        west = "i76e28354d",
+      },
+    },
     ["i50e4b699a"] = {
       wagon = true,
       exits = {
@@ -9475,6 +9527,14 @@ return {
         east = "ib9c19e7d6",
         southeast = "i2c4806f9f",
         west = "i7886efb79",
+      },
+    },
+    ["i51c236bbb"] = {
+      wagon = true,
+      exits = {
+        northeast = "i07dce03d6",
+        southwest = "i5e96ff5cc",
+        northwest = "i29590f5fd",
       },
     },
     ["i51d5a56f1"] = {
@@ -10963,6 +11023,12 @@ return {
       exits = {
         southeast = "i92684f0af",
         northwest = "i85162509e",
+      },
+    },
+    ["i5e96ff5cc"] = {
+      wagon = true,
+      exits = {
+        northeast = "i51c236bbb",
       },
     },
     ["i5ea055c62"] = {
@@ -13710,6 +13776,13 @@ return {
         west = "i4a96eadb4",
       },
     },
+    ["i76e28354d"] = {
+      wagon = true,
+      exits = {
+        east = "i50d65c373",
+        southwest = "ie1e0721e2",
+      },
+    },
     ["i76fd57fd5"] = {
       wagon = true,
       exits = {
@@ -14015,6 +14088,13 @@ return {
       exits = {
         east = "id86e64b5c",
         west = "i5b83ec46c",
+      },
+    },
+    ["i7964c633f"] = {
+      wagon = true,
+      exits = {
+        northeast = "i29590f5fd",
+        south = "ida9a6d47a",
       },
     },
     ["i797f95f45"] = {
@@ -17233,6 +17313,13 @@ return {
       exits = {
         northeast = "i3c0dd6113",
         west = "id6f105e5d",
+      },
+    },
+    ["i93364812e"] = {
+      wagon = true,
+      exits = {
+        northeast = "i36df19d13",
+        southeast = "i0405b928f",
       },
     },
     ["i933ee3c9e"] = {
@@ -24545,6 +24632,13 @@ return {
         southwest = "i73dbb50c9",
       },
     },
+    ["id29b2591c"] = {
+      wagon = true,
+      exits = {
+        east = "ida9a6d47a",
+        west = "i0405b928f",
+      },
+    },
     ["id2a23822d"] = {
       wagon = true,
       exits = {
@@ -25679,6 +25773,13 @@ return {
         south = "ib6dddfa45",
       },
     },
+    ["ida9a6d47a"] = {
+      wagon = true,
+      exits = {
+        north = "i7964c633f",
+        west = "id29b2591c",
+      },
+    },
     ["idaa2c351c"] = {
       wagon = true,
       exits = {
@@ -26529,6 +26630,7 @@ return {
     ["ie1e0721e2"] = {
       wagon = true,
       exits = {
+        northeast = "i76e28354d",
         east = "i55c83f010",
         west = "ib7289219d",
       },
@@ -27932,6 +28034,13 @@ return {
         northwest = "i80825d9be",
       },
     },
+    ["ieedee0ae2"] = {
+      wagon = true,
+      exits = {
+        east = "i0d30e177e",
+        southwest = "i360d47866",
+      },
+    },
     ["ieedf9c65b"] = {
       wagon = true,
       exits = {
@@ -28629,6 +28738,13 @@ return {
       exits = {
         north = "i8b2ad6f38",
         southwest = "if218cc265",
+      },
+    },
+    ["if438f829a"] = {
+      wagon = true,
+      exits = {
+        southeast = "i07dce03d6",
+        southwest = "i29590f5fd",
       },
     },
     ["if43e79429"] = {
@@ -29723,6 +29839,13 @@ return {
       exits = {
         north = "i00fe666f2",
         southeast = "ib534d3a71",
+      },
+    },
+    ["ife4a08b87"] = {
+      wagon = true,
+      exits = {
+        east = "i29590f5fd",
+        west = "i36df19d13",
       },
     },
     ["ife768ee63"] = {
