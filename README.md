@@ -50,6 +50,15 @@ woźnicy. Komendy `jedz`, `stop` i `stoj` wypowiedziane publicznie
 (`mowi:`) działają tylko od aktualnego opłaconego klienta potwierdzonego
 przez GMCP. Komendy w odpowiedziach wyróżnione są jako `<zamow CEL>`
 itp. Klient może je wpisać również bez nawiasów.
+Postacie niemówiące mogą korzystać z wszystkich poleceń powyżej, np.
+`namysla sie nad czyms i kresli WYCEN NOVIGRAD.`, `kresli ZAMOW.`
+lub `kresli JEDZ.` (także w nawiasach ostrych). Obsługiwane są też
+komunikaty `wymachuje: JEDZ!`. Treść musi być pełnym rozpoznanym
+poleceniem zapisanym wielkimi literami. Publiczne kreślenie umożliwia
+wycenę i rezerwację od jednoznacznie widocznej postaci; kontrola jazdy
+nadal wymaga opłacenia kursu, a zmiana celu, `czas` i `zakoncz` —
+opłaconego wynajmu czasowego. Liczbowe ID celu nadal tylko szeptem;
+minuty wynajmu można kreślić. Odpowiedzi woźnicy pozostają szeptane.
 Odmiana nazwy postaci jest odczytywana przez `odmien` i zapamiętywana
 w pamięci sesji. Odpowiedzi są wysyłane do celownika, zaproszenia i
 dołączenie dopełniaczem. Przed przyjęciem zamówienia identyfikator klienta

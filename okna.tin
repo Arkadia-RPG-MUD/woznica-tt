@@ -330,7 +330,7 @@ ui_reset
 }
 
 #NOP Znaki pisane/migane maja tresc wielkimi literami. Nie lap zwyklych gestow.;
-#VARIABLE {ui_sign_pattern} {^{[ >]*[A-ZĄĆĘŁŃÓŚŹŻ][A-Za-zĄąĆćĘęŁłŃńÓóŚśŹźŻż -]* (?:namysla sie nad czyms i kresli|kresli|wymachuje):? [A-ZĄĆĘŁŃÓŚŹŻ][^a-ząćęłńóśźż]*}$}
+#VARIABLE {ui_sign_pattern} {^{[ >]*[A-ZĄĆĘŁŃÓŚŹŻ][A-Za-zĄąĆćĘęŁłŃńÓóŚśŹźŻż -]* (?:namysla sie nad czyms i kresli|kresli|wymachuje):? <?[A-ZĄĆĘŁŃÓŚŹŻ][^a-ząćęłńóśźż]*}$}
 
 #NOP Dla zwyklego tekstu telnetowego (nie #SHOWME z GMCP) zachowaj oryginalne kolory.;
 #EVENT {RECEIVED LINE}
