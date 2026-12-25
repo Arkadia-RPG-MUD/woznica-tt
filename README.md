@@ -19,7 +19,12 @@ liczenia monet odpowiedzi na pozostałe pytania czekają w kolejce.
 | `wycen czas 15` / `zamow czas 15` | Wycena lub wynajem na 15 minut |
 | `zamow CEL` / `cel CEL` | Ustawienie kolejnego celu w ramach opłaconego wynajmu czasowego na postoju |
 | `jedz` | Rozpoczęcie lub wznowienie opłaconego przejazdu |
+| `jedz CEL` | Tylko przy aktywnym opłaconym wynajmie czasowym: wybór nowego celu na postoju i wyjazd po sprawdzeniu miejsc, bez dopłaty |
 | `stop` / `stoj` | Postój na ustawiony czas, bez automatycznego wznowienia |
+
+`jedz CEL` działa również wypowiedziane publicznie przez aktualnego
+klienta wynajmu czasowego (liczbowe ID nadal tylko szeptem). Podczas
+jazdy należy najpierw użyć `stop`. Nie zmienia celu zwykłego kursu.
 
 Woźnica reaguje na wiadomości skierowane bezpośrednio do niego
 (`mowi do ciebie`, `szepcze do ciebie`). Numer lokacji można podać

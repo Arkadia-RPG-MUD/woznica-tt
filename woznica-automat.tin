@@ -124,7 +124,7 @@ wo_reset
 }
 #ALIAS {wo_help}
 {
-    wo_answer Witaj, wedrowcze. Szepnij: <wycen CEL>, <zamow CEL>, <wycen czas MIN>, <zamow czas MIN> lub <cele>. Po wycenie wystarczy <zamow>. Po zaplacie: <jedz>, <stop> lub <stoj>. ID lokacji tylko szeptem.
+    wo_answer Witaj, wedrowcze. Szepnij: <wycen CEL>, <zamow CEL>, <wycen czas MIN>, <zamow czas MIN> lub <cele>. Po wycenie wystarczy <zamow>. Po zaplacie: <jedz>, <stop> lub <stoj>. Przy wynajmie na czas takze <jedz CEL>. ID lokacji tylko szeptem.
 }
 
 #NOP Kolejka dialogow. Rozpoznana komenda i argument sa danymi o ograniczonym alfabecie.;
@@ -149,6 +149,19 @@ wo_reset
     #IF {"$command" == "jedz"} {wo_start} {wo_pause Klient prosil o postoj}
 } {3}
 
+#NOP Publiczny cel tylko od aktualnego klienta wynajmujacego na czas.;
+#ACTION {^{[ >]*}{[A-Za-zĄąĆćĘęŁłŃńÓóŚśŹźŻż -]+} mowi: {<?}{(?i:jedz)} {(?i:[a-z0-9_-]+)}{>?[.!?]? *}$}
+{
+    #IF {!$wo_enabled || !$wo_paid || "$wo_mode" != "czas"} {#RETURN};
+    #FORMAT {wo_speaker} {%l} {%2};
+    #VARIABLE {wo_person} {$wo_speaker};
+    wo_is_customer;
+    #IF {!$wo_is_client} {#RETURN};
+    #VARIABLE {wo_channel} {mowi};
+    #VARIABLE {wo_speech} {jedz %5};
+    wo_parse_request
+} {3}
+
 #ALIAS {wo_parse_request}
 {
     #FORMAT {wo_speech} {%l} {$wo_speech};
@@ -161,10 +174,11 @@ wo_reset
         #VARIABLE {wo_parsed_arg} {&2}
     }
     {
-        #REGEX {$wo_speech} {^{wycen|zamow|cel} {[a-z0-9_-]+}{[.!?]? *}$}
+        #REGEX {$wo_speech} {^{wycen|zamow|cel|jedz} {[a-z0-9_-]+}{[.!?]? *}$}
         {
             #VARIABLE {wo_parsed_cmd} {&1};
-            #VARIABLE {wo_parsed_arg} {&2}
+            #VARIABLE {wo_parsed_arg} {&2};
+            #IF {"$wo_parsed_cmd" == "jedz"} {#VARIABLE {wo_parsed_cmd} {jedz_cel}}
         }
         {
             #REGEX {$wo_speech} {^{jedz|stop|stoj|pomoc|cele|zamow}{[.!?]? *}$}
@@ -353,19 +367,29 @@ wo_reset
         #VARIABLE {wo_job_arg} {$wo_quotes[$wo_found][arg]}
     };
     wo_is_customer;
-    #IF {"$wo_job_cmd" == "{jedz|stop|cel}" || ("$wo_state" !== "idle" && "$wo_job_cmd" == "zamow" && $wo_paid && "$wo_mode" == "czas" && $wo_is_client)}
+    #IF {"$wo_job_cmd" == "{jedz|jedz_cel|stop|cel}" || ("$wo_state" !== "idle" && "$wo_job_cmd" == "zamow" && $wo_paid && "$wo_mode" == "czas" && $wo_is_client)}
     {
         #IF {!$wo_is_client || !$wo_paid} {wo_answer Najpierw wydaj <zamow CEL> i oplac kurs. Obsluguje jednego pasazera.;#RETURN};
         #IF {"$wo_state" == "unload"} {wo_tell Najpierw wysiadzcie wszyscy z pojazdu.;#RETURN};
         #IF {"$wo_job_cmd" == "jedz"} {wo_start;#RETURN};
         #IF {"$wo_job_cmd" == "stop"} {wo_pause Klient prosil o postoj;#RETURN};
-        #IF {"$wo_mode" !== "czas" || "$wo_state" == "moving"} {wo_answer Cel mozna zmienic po postoju w ramach wynajmu na czas.;#RETURN};
+        #IF {"$wo_mode" !== "czas"} {wo_answer Cel mozna zmienic tylko w ramach wynajmu na czas.;#RETURN};
+        #IF {"$wo_state" != "{ready|paused}"} {wo_answer Zaczekaj na postoj wozu lub wydaj <stop>.;#RETURN};
+        #LOCAL {now} {};
+        #FORMAT {now} {%T} {};
+        #IF {$wo_hire_until <= $now} {wo_tell Czas wynajmu juz uplynal.;#RETURN};
         wo_quote;
         #IF {!$wo_quote_ok} {wo_answer Nie znam traktu wozem do tego miejsca.;#RETURN};
         #VARIABLE {wo_goal} {$wo_quote_id};
         #VARIABLE {wo_leg_from} {$room_id};
         #VARIABLE {wo_leg_steps} {0};
         #VARIABLE {wo_ride_started} {0};
+        #IF {"$wo_job_cmd" == "jedz_cel"}
+        {
+            wo_tell Cel ustalony, lokacja $wo_goal. Trakt w ramach oplaconego wynajmu, bez doplaty. Sprawdzam miejsca.;
+            wo_start;
+            #RETURN
+        };
         wo_tell Cel ustalony, lokacja $wo_goal. Trakt w ramach oplaconego wynajmu, bez doplaty. Gdy bedziesz gotow, powiedz <jedz>.;
         #RETURN
     };
@@ -661,7 +685,7 @@ wo_reset
     #VARIABLE {wo_team_touched} {1};
     #SEND {zapros $wo_client_gen};
     wo_tell Przyjmij moje zaproszenie lub zapros mnie do swej druzyny. Po potwierdzeniu druzyny sprawdze miejsca w pojezdzie.;
-    #IF {"$wo_mode" == "czas"} {wo_tell Wynajem na $wo_minutes minut zaczal sie teraz. Szepnij <zamow CEL>, by wybrac trakt.};
+    #IF {"$wo_mode" == "czas"} {wo_tell Wynajem na $wo_minutes minut zaczal sie teraz. Szepnij <jedz CEL>, by wybrac trakt i ruszyc, lub <zamow CEL>, by tylko wybrac cel.};
     wo_team_update
 }
 
@@ -968,7 +992,7 @@ wo_reset
             #VARIABLE {wo_state} {ready};
             #VARIABLE {wo_unload_reason} {};
             #VARIABLE {wo_unload_remind} {0};
-            wo_tell Szepnij <zamow CEL>, jesli chcesz jechac dalej w ramach wynajmu.;
+            wo_tell Szepnij <jedz CEL>, jesli chcesz jechac dalej w ramach wynajmu.;
             #RETURN
         };
         #VARIABLE {wo_unload_reason} {koniec_wynajmu}
