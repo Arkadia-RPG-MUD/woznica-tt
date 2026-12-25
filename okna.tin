@@ -158,7 +158,8 @@ ui_reset
     };
     #VARIABLE {ui_cond_skip} {0};
     ui_conditions;
-    wo_team_update
+    wo_team_update;
+    wo_maint_intro
 }
 
 #ALIAS {ui_data}
@@ -179,7 +180,8 @@ ui_reset
         }
     };
     ui_conditions;
-    wo_team_update
+    wo_team_update;
+    wo_maint_intro
 }
 
 #ALIAS {ui_conditions}

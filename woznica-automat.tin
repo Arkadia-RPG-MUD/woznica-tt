@@ -6,6 +6,16 @@
 #CLASS {wo_config} CLOSE
 #SCRIPT {wo_file} {test -f woznica-config.tin && echo 1 || echo 0}
 #IF {"$wo_file[1]" == "1"} {#CLASS {wo_config} READ {woznica-config.tin}}
+#NOP Dopisz domyslne pola po odczycie starszej konfiguracji 0.5.0.;
+#CLASS {wo_config} OPEN
+#IF {!&{wo_config[domena]}} {#VARIABLE {wo_config[domena]} {ishtar}}
+#IF {!&{wo_config[bank_auto]}} {#VARIABLE {wo_config[bank_auto]} {1}}
+#IF {!&{wo_config[bank_max]}} {#VARIABLE {wo_config[bank_max]} {30}}
+#IF {!&{wo_config[bank_wait]}} {#VARIABLE {wo_config[bank_wait]} {5}}
+#IF {!&{wo_config[objazd]}} {#VARIABLE {wo_config[objazd]} {1800}}
+#IF {!&{wo_config[objazd_postoj]}} {#VARIABLE {wo_config[objazd_postoj]} {60}}
+#CLASS {wo_config} CLOSE
+#READ {woznica-logistyka.tin}
 #VARIABLE {wo_enabled} {0}
 #VARIABLE {wo_forms} {}
 #VARIABLE {wo_denoms} {{1}{{name}{miedziane}{stem}{miedzian}{value}{1}}{2}{{name}{srebrne}{stem}{srebrn}{value}{12}}{3}{{name}{zlote}{stem}{zlot}{value}{240}}{4}{{name}{mithrylowe}{stem}{mithrylow}{value}{24000}}}
@@ -85,7 +95,8 @@
     #VARIABLE {wo_receive_target} {nieznane};
     #VARIABLE {wo_receive_until} {0};
     #VARIABLE {wo_driver_vehicle} {};
-    wo_clear_order
+    wo_clear_order;
+    wo_maint_reset
 }
 wo_reset
 
@@ -430,6 +441,10 @@ wo_reset
         wo_answer Mam obecnie rezerwacje lub pasazera. Wroc, gdy bede wolny.;
         #RETURN
     };
+    #IF {"$wo_maint_state" != "{idle|tour_dwell}"}
+    {wo_answer Zalatwiam sprawy wozu lub jestem w drodze. Wroc, gdy bede na postoju.;#RETURN};
+    #IF {"$wo_maint_pending" != "" && "$wo_maint_pending" != "tour"}
+    {wo_answer Wracam do zajazdu. Zaczekaj na mnie przy zajazdzie.;#RETURN};
     #IF {"$nav_mode" !== "idle" || $ark_driving || $map_ready != 1 || $room_id < 1 || "$room_state" == "{start|ostatnia_znana|rozlaczono}"} {wo_answer Woz nie jest gotow do przyjecia zlecenia. Poczekaj na postoj.;#RETURN};
     #IF {"$wo_receive_actual" != "wylacz"}
     {
@@ -464,6 +479,7 @@ wo_reset
         #LOCAL {goal} {$wo_quote_id};
         #MATH {price} {$wo_quote_steps * $wo_config[stawka]}
     };
+    wo_maint_accept;
     wo_clear_order;
     #VARIABLE {wo_client} {$wo_job_name};
     #VARIABLE {wo_client_gen} {$wo_forms[$wo_client][dopelniacz]};
@@ -1212,6 +1228,7 @@ wo_reset
         wo_record end %1 $wo_origin $room_id $wo_received $wo_leg_steps
     };
     #SHOWME {[Woznica] Zakonczono zlecenie $wo_client: %1.};
+    #IF {$wo_paid && "%1" != "{anulowano|wylaczono}"} {wo_maint_after_order};
     wo_clear_order
 }
 
@@ -1237,6 +1254,7 @@ wo_reset
         {#IF {"$wo_receive_target" == "wlacz"} {wo_receive_close}}
     };
     wo_dialog;
+    #IF {"$wo_state" == "idle"} {wo_maint_tick $now};
     #IF {"$wo_state" == "{idle|blocked}"} {#RETURN};
     #IF {$wo_paid} {wo_wagon_tick $now};
     #IF {"$wo_state" == "unload"}
@@ -1268,7 +1286,11 @@ wo_reset
                 #VARIABLE {wo_enabled} {1};
                 wo_receive_set wylacz;
                 #TICKER {wo_clock} {wo_tick} {1};
-                #SHOWME {[Woznica] Uslugi wlaczone.}
+                #SHOWME {[Woznica] Uslugi wlaczone.};
+                wo_maint_check;
+                wo_maint_schedule;
+                #IF {$wo_depot_ok && $room_id != $wo_depot_id && "$nav_mode" == "idle" && !$ark_driving}
+                {wo_maint_request home}
             }
             {
                 #IF {"$wo_state" == "{idle|blocked}"} {wo_receive_set wylacz}
@@ -1276,11 +1298,20 @@ wo_reset
         };
         #CASE {"off"}
         {
+            wo_maint_cancel;
             wo_end wylaczono;
             wo_reset;
             #SHOWME {[Woznica] Uslugi wylaczone.}
         };
-        #CASE {"anuluj"} {wo_end anulowano};
+        #CASE {"anuluj"} {#IF {"$wo_state" == "idle"} {wo_maint_cancel} {wo_end anulowano}};
+        #CASE {"bank"} {wo_maint_request bank};
+        #CASE {"zajazd"} {wo_maint_request home};
+        #CASE {"objazd"} {wo_maint_request tour};
+        #CASE {"logistyka"}
+        {
+            #IF {"$wo_maint_state" == "{idle|fault}" && "$wo_maint_pending" == ""} {wo_maint_check};
+            wo_maint_status
+        };
         #CASE {"czas"}
         {
             #IF {!$wo_paid || "$wo_mode" != "czas"} {#SHOWME {[Woznica] Brak wynajmu na czas.};#RETURN};
@@ -1290,7 +1321,8 @@ wo_reset
         #CASE {"status"}
         {
             wo_time_left;
-            #SHOWME {[Woznica] ON=$wo_enabled | $wo_state | klient $wo_client | cel $wo_goal | oplata $wo_received/$wo_price mdz | przyjmowanie $wo_receive_actual | druzyna $wo_team_ok | pasazer $wo_client_seat | osoby w wozie $wo_roster_count | wynajem $wo_time_min min $wo_time_sec s}
+            #SHOWME {[Woznica] ON=$wo_enabled | $wo_state | klient $wo_client | cel $wo_goal | oplata $wo_received/$wo_price mdz | przyjmowanie $wo_receive_actual | druzyna $wo_team_ok | pasazer $wo_client_seat | osoby w wozie $wo_roster_count | wynajem $wo_time_min min $wo_time_sec s};
+            wo_maint_status
         };
         #CASE {"config"} {#IF {"%2" == ""} {wo_show_config} {wo_set_config %2 %3}};
         #CASE {"skrot"} {wo_set_shortcut %2 %3};
@@ -1309,27 +1341,38 @@ wo_reset
         #DEFAULT
         {
             #SHOWME {/wo on|off|status|czas|anuluj|stats};
+            #SHOWME {/wo bank|zajazd|objazd|logistyka};
             #SHOWME {/wo config stawka|minuta|platnosc|postoj|gotowosc|timeout WARTOSC};
+            #SHOWME {/wo config domena|bank_auto|bank_max|bank_wait|objazd|objazd_postoj WARTOSC};
             #SHOWME {/wo skrot NAZWA ID | /wo skroty}
         }
     }
 }
 #ALIAS {wo_show_config}
 {
-    #SHOWME {[Woznica] stawka=$wo_config[stawka] minuta=$wo_config[minuta] mdz | platnosc=$wo_config[platnosc] postoj=$wo_config[postoj] gotowosc=$wo_config[gotowosc] timeout=$wo_config[timeout] s}
+    #SHOWME {[Woznica] stawka=$wo_config[stawka] minuta=$wo_config[minuta] mdz | platnosc=$wo_config[platnosc] postoj=$wo_config[postoj] gotowosc=$wo_config[gotowosc] timeout=$wo_config[timeout] s};
+    #SHOWME {[Logistyka] domena=$wo_config[domena] bank_auto=$wo_config[bank_auto] bank_max=$wo_config[bank_max] krokow bank_wait=$wo_config[bank_wait] s | objazd=$wo_config[objazd] s (0=off) objazd_postoj=$wo_config[objazd_postoj] s}
 }
 #ALIAS {wo_set_config}
 {
-    #IF {"%1" != "{stawka|minuta|platnosc|postoj|gotowosc|timeout}" || "%2" != "{[1-9][0-9]{0,5}}"}
-    {
-        #SHOWME {[Woznica] Nieprawidlowa opcja lub wartosc. Podaj dodatnia liczbe calkowita.};
-        #RETURN
-    };
+    #LOCAL {valid} {0};
+    #IF {"%1" == "{stawka|minuta|platnosc|postoj|gotowosc|timeout|bank_max|bank_wait|objazd_postoj}" && "%2" == "{[1-9][0-9]{0,5}}"} {#LOCAL {valid} {1}};
+    #IF {"%1" == "objazd" && "%2" == "{0|[1-9][0-9]{0,5}}"} {#LOCAL {valid} {1}};
+    #IF {"%1" == "bank_auto" && "%2" == "{0|1}"} {#LOCAL {valid} {1}};
+    #IF {"%1" == "domena" && "%2" == "{ishtar|imperium}"} {#LOCAL {valid} {1}};
+    #IF {!$valid} {#SHOWME {[Woznica] Nieprawidlowa opcja lub wartosc. /wo config};#RETURN};
+    #IF {"%1" == "{domena|bank_auto|bank_max|bank_wait|objazd|objazd_postoj}" && ("$wo_maint_state" != "{idle|fault}" || "$wo_maint_pending" != "")}
+    {#SHOWME {[Logistyka] Najpierw zakoncz zadanie lub /wo anuluj.};#RETURN};
     #CLASS {wo_config} OPEN;
     #VARIABLE {wo_config[%1]} {%2};
     #CLASS {wo_config} CLOSE;
     #CLASS {wo_config} WRITE {woznica-config.tin};
-    #SHOWME {[Woznica] Zapisano %1 = %2.}
+    #SHOWME {[Woznica] Zapisano %1 = %2.};
+    #IF {"%1" == "{domena|bank_max|objazd}"}
+    {
+        wo_maint_check;
+        wo_maint_schedule
+    }
 }
 #ALIAS {wo_set_shortcut}
 {

@@ -104,7 +104,65 @@ def find(rooms, graph, start, end, wagon):
     return steps[::-1]
 
 
+def distances(graph, start):
+    """Odleglosci w grafie skierowanym, w liczbie odcinkow."""
+    dist, todo = {start: 0}, deque([start])
+    while todo:
+        u = todo.popleft()
+        for v, _, _ in graph.get(u, ()):
+            if v not in dist:
+                dist[v] = dist[u] + 1
+                todo.append(v)
+    return dist
+
+
+def maintenance(args):
+    base, bank, max_walk, *targets = map(int, args)
+    rooms, foot, ids, _ = load_map()
+    wagon, _ = load_wagon(ids)
+    if base not in wagon:
+        print("#SHOWME {[Logistyka] Zajazd poza siecia wozowa.}")
+        return
+    print("#VARIABLE {wo_depot_ok} {1}")
+    if bank in rooms and bank != base:
+        there = find(rooms, foot, base, bank, False)
+        back = find(rooms, foot, bank, base, False)
+        if there is not None and back is not None:
+            print("#SHOWME {[Logistyka] Bank: %d / %d krokow pieszo.}" % (len(there), len(back)))
+            if max(len(there), len(back)) <= max_walk:
+                print("#VARIABLE {wo_bank_ok} {1}")
+            else:
+                print("#SHOWME {[Logistyka] Bank za daleko od zajazdu.}")
+        else:
+            print("#SHOWME {[Logistyka] Brak pieszej trasy w obie strony.}")
+    elif bank:
+        print("#SHOWME {[Logistyka] Bank musi byc inna, znana lokacja.}")
+    # Tylko cele w tej samej silnie spojnej skladowej co zajazd.
+    reverse = {u: [] for u in wagon}
+    for u, edges in wagon.items():
+        for v, _, _ in edges:
+            reverse[v].append((u, "", 1))
+    out, into = distances(wagon, base), distances(reverse, base)
+    reachable = out.keys() & into.keys()
+    requested = set(targets) - {base}
+    remaining = requested & reachable
+    for target in sorted(requested - reachable):
+        print("#SHOWME {[Logistyka] Pomijam cel %d: brak traktu w obie strony z zajazdu.}" % target)
+    current, index = base, 0
+    while remaining:
+        dist = distances(wagon, current)
+        target = min(remaining, key=lambda x: (dist[x], x))
+        index += 1
+        print("#VARIABLE {wo_tour_plan[%d]} {%d}" % (index, target))
+        remaining.remove(target)
+        current = target
+    print("#VARIABLE {wo_tour_n} {%d}" % index)
+
+
 def main():
+    if len(sys.argv) >= 5 and sys.argv[1] == "maintenance":
+        maintenance(sys.argv[2:])
+        return
     if len(sys.argv) == 3 and sys.argv[1] == "check":
         target = sys.argv[2]
         if target.isascii() and target.isdigit():

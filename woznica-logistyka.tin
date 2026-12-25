@@ -1,0 +1,323 @@
+#NOP Logistyka nie zajmuje stanu zlecenia. Chodzik ma jednego wlasciciela.;
+#ALIAS {dep} {otworz swoj plecak;wez monety ze swojego plecaka;wez monety z banku;zdenominuj;wloz monety do banku}
+
+#ALIAS {wo_maint_reset}
+{
+    #VARIABLE {wo_maint_state} {idle};
+    #VARIABLE {wo_maint_pending} {};
+    #VARIABLE {wo_maint_kind} {};
+    #VARIABLE {wo_maint_target} {0};
+    #VARIABLE {wo_maint_mode} {};
+    #VARIABLE {wo_maint_until} {0};
+    #VARIABLE {wo_maint_next} {0};
+    #VARIABLE {wo_depot_id} {0};
+    #VARIABLE {wo_bank_id} {0};
+    #VARIABLE {wo_depot_ok} {0};
+    #VARIABLE {wo_bank_ok} {0};
+    #VARIABLE {wo_tour_plan} {};
+    #VARIABLE {wo_tour_n} {0};
+    #VARIABLE {wo_tour_i} {0};
+    #VARIABLE {wo_intro_seen} {};
+    #VARIABLE {rek_enabled} {0}
+}
+
+#ALIAS {wo_maint_check}
+{
+    #VARIABLE {wo_depot_ok} {0};
+    #VARIABLE {wo_bank_ok} {0};
+    #VARIABLE {wo_depot_id} {0};
+    #VARIABLE {wo_bank_id} {0};
+    #VARIABLE {wo_tour_plan} {};
+    #VARIABLE {wo_tour_n} {0};
+    #LOCAL {home} {zajazd$wo_config[domena]};
+    #LOCAL {bank} {bank$wo_config[domena]};
+    #IF {&{nav_shortcuts[$home][id]} && "$nav_shortcuts[$home][id]" == "{[1-9][0-9]{0,8}}"}
+    {
+        #VARIABLE {wo_depot_id} {$nav_shortcuts[$home][id]}
+    }
+    {
+        #SHOWME {[Logistyka] Ustal zajazd: /dodaj_skrot ID $home Zajazd.}
+    };
+    #IF {&{nav_shortcuts[$bank][id]} && "$nav_shortcuts[$bank][id]" == "{[1-9][0-9]{0,8}}"}
+    {
+        #VARIABLE {wo_bank_id} {$nav_shortcuts[$bank][id]}
+    }
+    {
+        #SHOWME {[Logistyka] Ustal bank: /dodaj_skrot ID $bank Bank.}
+    };
+    #IF {!$wo_depot_id} {#RETURN};
+    #LOCAL {targets} {};
+    #LOCAL {key} {};
+    #FOREACH {*wo_shortcuts[]} {key}
+    {
+        #IF {"$wo_shortcuts[$key]" == "{[1-9][0-9]{0,8}}"}
+        {
+            #LOCAL {targets} {$targets $wo_shortcuts[$key]}
+        }
+    };
+    #SCRIPT {python3 nav.py maintenance $wo_depot_id $wo_bank_id $wo_config[bank_max] $targets}
+}
+
+#ALIAS {wo_maint_shortcut_changed %1}
+{
+    #IF {!$wo_enabled || "$wo_state" != "idle" || "$wo_maint_state" != "idle" || "$wo_maint_pending" != ""} {#RETURN};
+    #IF {"%1" == "zajazd$wo_config[domena]" || "%1" == "bank$wo_config[domena]"}
+    {
+        wo_maint_check;
+        wo_maint_schedule
+    }
+}
+
+#ALIAS {wo_maint_noparty}
+{
+    #VARIABLE {wo_maint_party_ok} {1};
+    #LOCAL {id} {};
+    #FOREACH {*ui_present[]} {id}
+    {
+        #IF {$id != $ui_self && "$ui_objects[$id][avatar]" != "{true|1}" && "$ui_objects[$id][team]" == "{true|1}"}
+        {#VARIABLE {wo_maint_party_ok} {0};#RETURN}
+    }
+}
+
+#ALIAS {wo_maint_position}
+{
+    #VARIABLE {wo_maint_pos_ok} {0};
+    #IF {$map_ready == 1 && $ark_movement_ready == 1 && $room_id > 0 && "$room_state" != "{start|ostatnia_znana|rozlaczono}"}
+    {#VARIABLE {wo_maint_pos_ok} {1}}
+}
+
+#ALIAS {wo_maint_schedule}
+{
+    #FORMAT {wo_maint_next} {%T} {};
+    #MATH {wo_maint_next} {$wo_maint_next + $wo_config[objazd]}
+}
+
+#ALIAS {wo_maint_cancel}
+{
+    #IF {"$wo_maint_state" != "{idle|fault}" && "$nav_mode" != "idle"} {nav_stop};
+    #VARIABLE {wo_maint_state} {idle};
+    #VARIABLE {wo_maint_pending} {};
+    #VARIABLE {wo_maint_kind} {};
+    #IF {$rek_enabled} {/rek off};
+    wo_maint_schedule
+}
+
+#ALIAS {wo_maint_fail}
+{
+    wo_maint_cancel;
+    #VARIABLE {wo_maint_state} {fault};
+    #SHOWME {<118>[Logistyka] Wstrzymano: %0. Sprawdz pozycje i woz; /wo anuluj lub /wo zajazd|bank|objazd.<088>}
+}
+
+#ALIAS {wo_maint_accept}
+{
+    #NOP Wywolanie dopiero gdy zamowienie przeszlo wszystkie kontrole.;
+    wo_maint_cancel
+}
+
+#ALIAS {wo_maint_after_order}
+{
+    #IF {!$wo_enabled} {#RETURN};
+    #VARIABLE {wo_maint_pending} {home};
+    #IF {$wo_config[bank_auto]} {#VARIABLE {wo_maint_pending} {bank}};
+    #FORMAT {wo_maint_until} {%T} {};
+    #MATH {wo_maint_until} {$wo_maint_until + $wo_config[timeout]}
+}
+
+#ALIAS {wo_maint_request}
+{
+    #IF {!$wo_enabled || "$wo_state" != "idle"}
+    {#SHOWME {[Logistyka] Najpierw /wo on i zakoncz zlecenie.};#RETURN};
+    #IF {"$wo_maint_state" != "{idle|fault}" || "$nav_mode" != "idle" || $ark_driving}
+    {#SHOWME {[Logistyka] Inne zadanie lub chodzik aktywny. /wo anuluj lub /stop.};#RETURN};
+    #VARIABLE {wo_maint_state} {idle};
+    #VARIABLE {wo_maint_pending} {%1};
+    #FORMAT {wo_maint_until} {%T} {};
+    #MATH {wo_maint_until} {$wo_maint_until + $wo_config[timeout]}
+}
+
+#ALIAS {wo_maint_route %1 %2 %3}
+{
+    #VARIABLE {wo_maint_mode} {%1};
+    #VARIABLE {wo_maint_target} {%2};
+    #VARIABLE {wo_maint_state} {%3};
+    #IF {"%1" == "woz"} {nav_launch woz %2 0 0}
+    {nav_launch idz %2 $nav_foot_delay 0}
+}
+
+#ALIAS {wo_maint_start}
+{
+    #VARIABLE {wo_maint_kind} {$wo_maint_pending};
+    #VARIABLE {wo_maint_pending} {};
+    wo_maint_check;
+    #IF {!$wo_depot_ok} {wo_maint_cancel;#RETURN};
+    #IF {"$wo_maint_kind" == "bank" && !$wo_bank_ok}
+    {
+        #SHOWME {[Logistyka] Nie wykonam wplaty bez poprawnej trasy do banku. Wracam jedynie do zajazdu.};
+        #VARIABLE {wo_maint_kind} {home}
+    };
+    #IF {"$wo_maint_kind" == "tour" && !$wo_tour_n}
+    {#SHOWME {[Logistyka] Brak celow objazdu poza zajazdem. Ustaw /wo skrot NAZWA ID.};wo_maint_cancel;#RETURN};
+    #IF {$rek_enabled} {/rek off};
+    #IF {$room_id == $wo_depot_id} {wo_maint_at_home}
+    {wo_maint_route woz $wo_depot_id home_drive}
+}
+
+#ALIAS {wo_maint_at_home}
+{
+    #IF {"$wo_maint_kind" == "bank"}
+    {
+        #VARIABLE {wo_maint_state} {park};
+        #FORMAT {wo_maint_until} {%T} {};
+        #MATH {wo_maint_until} {$wo_maint_until + $wo_config[timeout]};
+        #IF {"$ark_seat" == "poza"}
+        {
+            #IF {!&{nav_shortcuts[woz][id]} || $nav_shortcuts[woz][id] != $wo_depot_id}
+            {wo_maint_fail Nie potwierdzono parkingu. Usiadz w swoim wozie i wstan w zajezdzie;#RETURN}
+        }
+        {#SEND {wstan}};
+        #RETURN
+    };
+    #IF {"$wo_maint_kind" == "tour"}
+    {
+        /rek on;
+        #IF {!$rek_enabled} {wo_maint_fail Brak reklamy w PLIK.tin;#RETURN};
+        #VARIABLE {wo_intro_seen} {};
+        #VARIABLE {wo_tour_i} {0};
+        #VARIABLE {wo_maint_state} {tour_dwell};
+        wo_maint_tour_next;
+        #RETURN
+    };
+    wo_maint_done
+}
+
+#ALIAS {wo_maint_done}
+{
+    wo_maint_cancel;
+    #SHOWME {[Logistyka] W zajazdzie. Oczekuje na klientow.}
+}
+
+#ALIAS {wo_maint_tour_next}
+{
+    #IF {!$rek_enabled} {wo_maint_fail Reklama wylaczona;#RETURN};
+    #MATH {wo_tour_i} {$wo_tour_i + 1};
+    #IF {$wo_tour_i > $wo_tour_n}
+    {wo_maint_route woz $wo_depot_id tour_home;#RETURN};
+    wo_maint_route woz $wo_tour_plan[$wo_tour_i] tour_drive
+}
+
+#ALIAS {wo_maint_nav_finished}
+{
+    #IF {!$wo_enabled || "$wo_state" != "idle" || "$wo_maint_state" != "{home_drive|bank_walk|bank_back|tour_drive|tour_home}"} {#RETURN};
+    #IF {"$nav_finished_mode" != "$wo_maint_mode" || $room_id != $wo_maint_target}
+    {wo_maint_fail Nieoczekiwany koniec trasy;#RETURN};
+    wo_maint_position;
+    #IF {!$wo_maint_pos_ok} {wo_maint_fail Niepewna pozycja;#RETURN};
+    #SWITCH {"$wo_maint_state"}
+    {
+        #CASE {"home_drive"} {#VARIABLE {wo_maint_state} {home_arrived}};
+        #CASE {"bank_walk"}
+        {
+            #VARIABLE {wo_maint_state} {deposit};
+            #FORMAT {wo_maint_until} {%T} {};
+            #MATH {wo_maint_until} {$wo_maint_until + $wo_config[bank_wait]};
+            #SHOWME {[Logistyka] Bank: wykonuje dep.};
+            dep
+        };
+        #CASE {"bank_back"} {wo_maint_done};
+        #CASE {"tour_drive"}
+        {
+            #VARIABLE {wo_maint_state} {tour_dwell};
+            #FORMAT {wo_maint_until} {%T} {};
+            #MATH {wo_maint_until} {$wo_maint_until + $wo_config[objazd_postoj]};
+            #SHOWME {[Logistyka] Postoj $wo_config[objazd_postoj] s. Cel $wo_tour_i/$wo_tour_n, lokacja $room_id.}
+        };
+        #CASE {"tour_home"} {wo_maint_done}
+    }
+}
+
+#NOP GMCP nie oznacza, czy obiekt jest graczem. Opis wielowyrazowy istoty zywej = nieprzedstawiony.;
+#ALIAS {wo_maint_intro}
+{
+    #IF {!$rek_enabled || ($wo_enabled && "$wo_state" != "idle")} {#RETURN};
+    #IF {"$nav_mode" != "woz" && "$wo_maint_state" != "{tour_drive|tour_dwell|tour_home}"} {#RETURN};
+    #IF {$room_id <= 0 || "$room_state" == "{start|ostatnia_znana|rozlaczono}"} {#RETURN};
+    #LOCAL {id} {};
+    #LOCAL {found} {0};
+    #FOREACH {*ui_present[]} {id}
+    {
+        #IF {$id == $ui_self || &{wo_intro_seen[$id]} || "$ui_objects[$id][avatar]" == "{true|1}" || "$ui_objects[$id][team]" == "{true|1}" || "$ui_objects[$id][enemy]" == "{true|1}" || "$ui_objects[$id][living]" != "{true|1}"} {#CONTINUE};
+        #IF {"$ui_objects[$id][desc]" == "{[^ ]+ .+}"}
+        {
+            #VARIABLE {wo_intro_seen[$id]} {1};
+            #LOCAL {found} {1}
+        }
+    };
+    #IF {$found} {#SEND {przedstaw sie}}
+}
+
+#ALIAS {wo_maint_tick %1}
+{
+    #IF {!$wo_enabled || "$wo_state" != "idle" || "$wo_maint_state" == "fault"} {#RETURN};
+    #IF {"$wo_maint_state" == "idle"}
+    {
+        #IF {"$wo_maint_pending" != ""}
+        {
+            wo_maint_position;
+            wo_maint_noparty;
+            #IF {$wo_maint_pos_ok && $wo_maint_party_ok && "$nav_mode" == "idle" && !$ark_driving && "$wo_receive_actual" == "wylacz"}
+            {wo_maint_start;#RETURN};
+            #IF {%1 >= $wo_maint_until} {wo_maint_fail Brak gotowosci do wyjazdu};
+            #RETURN
+        };
+        #IF {$wo_config[objazd] && $wo_depot_ok && $room_id == $wo_depot_id && %1 >= $wo_maint_next && "$nav_mode" == "idle" && !$ark_driving}
+        {wo_maint_request tour};
+        #RETURN
+    };
+    #IF {"$wo_maint_state" == "{home_drive|bank_walk|bank_back|tour_drive|tour_home}"}
+    {
+        #IF {"$nav_mode" == "idle"} {wo_maint_fail Trasa przerwana lub niedostepna};
+        #RETURN
+    };
+    wo_maint_position;
+    #IF {!$wo_maint_pos_ok} {wo_maint_fail Niepewna pozycja;#RETURN};
+    #IF {"$wo_maint_state" == "home_arrived"} {wo_maint_at_home;#RETURN};
+    #IF {"$wo_maint_state" == "park"}
+    {
+        #IF {$room_id != $wo_depot_id} {wo_maint_fail Zmiana lokacji podczas parkowania;#RETURN};
+        #IF {"$ark_seat" == "poza" && &{nav_shortcuts[woz][id]} && $nav_shortcuts[woz][id] == $wo_depot_id}
+        {wo_maint_route idz $wo_bank_id bank_walk;#RETURN};
+        #IF {%1 >= $wo_maint_until} {wo_maint_fail Brak potwierdzenia zsiadania};
+        #RETURN
+    };
+    #IF {"$wo_maint_state" == "deposit"}
+    {
+        #IF {$room_id != $wo_bank_id || !&{nav_shortcuts[woz][id]} || $nav_shortcuts[woz][id] != $wo_depot_id}
+        {wo_maint_fail Zmieniono lokacje banku lub skrot woz;#RETURN};
+        #IF {%1 >= $wo_maint_until}
+        {
+            #SHOWME {[Logistyka] Sekwencja dep wyslana. Powrot do wozu.};
+            wo_maint_route idz $nav_shortcuts[woz][id] bank_back
+        };
+        #RETURN
+    };
+    #IF {"$wo_maint_state" == "tour_dwell"}
+    {
+        #IF {$room_id != $wo_maint_target} {wo_maint_fail Opuszczono punkt postoju;#RETURN};
+        #IF {%1 >= $wo_maint_until} {wo_maint_tour_next}
+    }
+}
+
+#ALIAS {wo_maint_status}
+{
+    #SHOWME {[Logistyka] domena $wo_config[domena] | $wo_maint_state | zadanie $wo_maint_pending $wo_maint_kind | zajazd $wo_depot_id | bank $wo_bank_id | objazd $wo_tour_i/$wo_tour_n};
+    #IF {$wo_config[objazd] && "$wo_maint_state" == "idle" && $wo_depot_ok && $room_id == $wo_depot_id}
+    {
+        #LOCAL {now} {};
+        #FORMAT {now} {%T} {};
+        #LOCAL {left} {0};
+        #MATH {left} {$wo_maint_next - $now};
+        #IF {$left < 0} {#LOCAL {left} {0}};
+        #SHOWME {[Logistyka] Nastepny objazd za $left s.}
+    }
+}

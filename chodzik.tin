@@ -118,7 +118,8 @@
     {
         #SHOWME {<118>[Idz] Osiagnieto lokacje $room_id ($room_state).<088>}
     };
-    wo_nav_finished
+    wo_nav_finished;
+    wo_maint_nav_finished
 }
 
 #NOP Rozlicz zmiane pozycji raz. Woz moze przeskoczyc pakiet na tej samej trasie.;
@@ -201,6 +202,11 @@
     #IF {$wo_enabled && "$wo_state" != "idle" && !$nav_request_preview}
     {
         #SHOWME {[Woznica] Aktywne zlecenie. /wo status lub /wo anuluj.};
+        #RETURN
+    };
+    #IF {$wo_enabled && "$wo_maint_state" != "{idle|fault}" && !$nav_request_preview}
+    {
+        #SHOWME {[Logistyka] Trwa zadanie. Uzyj /wo anuluj lub /stop.};
         #RETURN
     };
     #IF {$map_ready != 1 || $ark_movement_ready != 1}
@@ -431,6 +437,8 @@
 #ALIAS {^stop$} {/stop}
 #ALIAS {^/stop$}
 {
+    #IF {$wo_enabled && ("$wo_maint_state" != "{idle|fault}" || "$wo_maint_pending" != "")}
+    {wo_maint_fail Zatrzymano recznie;#RETURN};
     #IF {("$nav_mode" == "woz" && "$nav_phase" != "boarding") || $ark_driving == 1}
     {
         nav_stop;
@@ -546,7 +554,8 @@
     #VARIABLE {nav_shortcuts[$nav_key]} {{id}{$nav_short_id}{desc}{$nav_desc}};
     #CLASS {nav_shortcuts} CLOSE;
     nav_save_shortcuts;
-    #SHOWME {[Skroty] Zapisano $nav_key -> $nav_short_id.}
+    #SHOWME {[Skroty] Zapisano $nav_key -> $nav_short_id.};
+    wo_maint_shortcut_changed $nav_key
 }
 #ALIAS {/woz_skrot %1 %2}
 {
@@ -561,7 +570,8 @@
     {
         #UNVARIABLE {nav_shortcuts[$nav_key]};
         nav_save_shortcuts;
-        #SHOWME {[Skroty] Usunieto $nav_key.}
+        #SHOWME {[Skroty] Usunieto $nav_key.};
+        wo_maint_shortcut_changed $nav_key
     }
     {
         #SHOWME {[Skroty] Nieznany skrot.}

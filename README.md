@@ -78,6 +78,51 @@ Bez rozpoznanej wyceny konieczne jest podanie celu lub czasu.
 | `/wo skroty` | Lista własnych skrótów usług |
 | `/wo stats` | Statystyki klientów |
 
+#### Zajezdnia, bank i objazd reklamowy
+
+Ustaw skróty **mapy**, nie skróty usług, np. dla Ishtaru:
+```
+/dodaj_skrot ID_ZAJAZDU zajazdishtar Zajazd
+/dodaj_skrot ID_BANKU bankishtar Bank
+/wo config domena ishtar
+/wo logistyka
+```
+Dla Imperium użyj `zajazdimperium`, `bankimperium` i domeny
+`imperium`. `/wo on` sprawdza aktualną domenę; brakujące skróty
+wypisuje w terminalu. Zajazd musi należeć do sieci wozowej, a bank
+być osiągalny pieszo w obu kierunkach. Nie ustawiaj tych miejsc na tej
+samej lokacji. Nie ma automatycznego transportu pomiędzy domenami.
+
+| Polecenie | Działanie |
+| --- | --- |
+| `/wo zajazd` | Powrót wozem do zajezdni |
+| `/wo bank` | Powrót, zsiadanie, bank i powrót pieszo do skrótu `woz` |
+| `/wo objazd` | Natychmiastowy objazd z zajezdni |
+| `/wo logistyka` | Sprawdzenie skrótów i stan zadania |
+| `/wo config bank_auto 1` | Wpłata po każdej zakończonej opłaconej usłudze; 0 = tylko powrót |
+| `/wo config bank_max 30` | Maksymalna liczba kroków pieszych w każdą stronę |
+| `/wo config bank_wait 5` | Odstęp po poleceniach `dep` przed powrotem (sekundy) |
+| `/wo config objazd 1800` | Czas oczekiwania w zajezdni przed objazdem (sekundy); 0 = wyłącznie ręcznie |
+| `/wo config objazd_postoj 60` | Postój w każdym celu objazdu poza zajezdnią (sekundy) |
+
+`dep` to alias wykonujący otwarcie plecaka, pobranie monet z niego
+i z banku, denominację oraz wpłatę monet do banku. Ponieważ nie znamy
+komunikatu potwierdzającego wpłatę, automatyka wysyła sekwencję raz
+i czeka ustawiony czas; warto skontrolować odpowiedzi gry. Nie ponawia
+wpłaty automatycznie. Jeśli bank jest niedostępny, woźnica jedynie wraca
+do zajezdni. W razie przerwania drogi w banku wróć ręcznie `/idz woz`.
+
+Objazd odwiedza różne ID z `/wo skroty`, osiągalne w obu kierunkach
+z zajezdni, wybierając za każdym razem najbliższy pozostały cel. Nie
+wjeżdża do drugiej domeny bez połączenia w sieci wozowej. Reklama
+włącza się na początku, wyłącza po powrocie i przy zaakceptowanym
+zamówieniu. Podczas postoju można zamówić kurs; przyjęcie rezerwacji
+anuluje dalszy objazd. Przy reklamie GMCP wykrywa nieprzedstawione
+istoty żywe po wielowyrazowym opisie (mogą to być też NPC); dla nowo
+napotkanych obiektów wysyła `przedstaw sie` raz w danym objeździe.
+`/stop`, `/wo anuluj` i `/wo off` wstrzymują logistykę.
+Przerwana trasa nie jest automatycznie powtarzana.
+
 Ustawienia i skróty usług zapisują się w prywatnym pliku
 `woznica-config.tin`. Dotychczasowe `/woz stawka LICZBA_ZLOTA` i
 `/woz licz ODCINKI` nadal korzystają z tego samego cennika.

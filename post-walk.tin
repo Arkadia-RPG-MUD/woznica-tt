@@ -12,6 +12,7 @@
     };
     #IF {"%0" == "on"}
     {
+        #IF {$wo_enabled && "$wo_state" != "idle"} {#SHOWME {[Reklama] Obsluguje klienta.};#RETURN};
         #VARIABLE {rek_enabled} {0};
         #VARIABLE {rek_tekst} {};
         #READ {PLIK.tin};
@@ -21,6 +22,7 @@
             #RETURN
         };
         #VARIABLE {rek_enabled} {1};
+        #VARIABLE {wo_intro_seen} {};
         #SHOWME {[Reklama] Wlaczona podczas jazdy. $rek_tekst};
         #RETURN
     };
@@ -40,7 +42,7 @@
 }
 #ALIAS {ark_after_move}
 {
-    #IF {"%1" == "wagon" && $rek_enabled == 1}
+    #IF {"%1" == "wagon" && $rek_enabled == 1 && (!$wo_enabled || "$wo_state" == "idle")}
     {
         #SEND {krzyknij $rek_tekst}
     };
