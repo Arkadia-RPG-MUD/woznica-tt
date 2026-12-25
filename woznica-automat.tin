@@ -559,7 +559,11 @@ wo_reset
     #VARIABLE {wo_count_index} {1};
     #VARIABLE {wo_count_value} {0};
     #VARIABLE {wo_count_gifts} {$wo_gifts};
-    #IF {"%1" == "payment"} {#VARIABLE {wo_state} {count}};
+    #IF {"%1" == "payment"}
+    {
+        #VARIABLE {wo_state} {count};
+        #SEND {namysl sie nad czyms i zaczyna liczyc monety}
+    };
     wo_count_next
 }
 #ALIAS {wo_count_next}
