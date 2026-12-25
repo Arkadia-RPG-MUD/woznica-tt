@@ -124,7 +124,7 @@ wo_reset
 }
 #ALIAS {wo_help}
 {
-    wo_answer Witaj, wedrowcze. Szepnij: <wycen CEL>, <zamow CEL>, <wycen czas MIN>, <zamow czas MIN> lub <cele>. Po wycenie wystarczy <zamow>. Po zaplacie: <jedz>, <stop> lub <stoj>. Przy wynajmie na czas takze <jedz CEL>. ID lokacji tylko szeptem.
+    wo_answer Witaj, wedrowcze. Szepnij: <wycen CEL>, <zamow CEL>, <wycen czas MIN>, <zamow czas MIN> lub <cele>. Po wycenie wystarczy <zamow>. Po zaplacie: <jedz>, <stop> lub <stoj>. Przy wynajmie na czas takze <jedz CEL>, <czas> i <zakoncz>. ID lokacji tylko szeptem.
 }
 
 #NOP Kolejka dialogow. Rozpoznana komenda i argument sa danymi o ograniczonym alfabecie.;
@@ -138,7 +138,7 @@ wo_reset
 } {3}
 
 #NOP Publicznie wypowiedziane komendy ruchu tylko od oplaconego klienta.
-#ACTION {^{[ >]*}{[A-Za-zĄąĆćĘęŁłŃńÓóŚśŹźŻż -]+} mowi: {<?}{(?i:jedz|stop|stoj)}{>?[.!?]? *}$}
+#ACTION {^{[ >]*}{[A-Za-zĄąĆćĘęŁłŃńÓóŚśŹźŻż -]+} mowi: {<?}{(?i:jedz|stop|stoj|czas|zakoncz)}{>?[.!?]? *}$}
 {
     #IF {!$wo_enabled || !$wo_paid} {#RETURN};
     #FORMAT {wo_person} {%l} {%2};
@@ -146,6 +146,11 @@ wo_reset
     #FORMAT {command} {%l} {%4};
     wo_is_customer;
     #IF {!$wo_is_client} {#RETURN};
+    #IF {"$command" == "{czas|zakoncz}"}
+    {
+        #IF {"$wo_mode" == "czas"} {wo_rental_control $command};
+        #RETURN
+    };
     #IF {"$command" == "jedz"} {wo_start} {wo_pause Klient prosil o postoj}
 } {3}
 
@@ -165,7 +170,7 @@ wo_reset
 #ALIAS {wo_parse_request}
 {
     #FORMAT {wo_speech} {%l} {$wo_speech};
-    #REGEX {$wo_speech} {^<{[a-z0-9_ -]+}>[.!?]? *$} {#VARIABLE {wo_speech} {&1}};
+    #REGEX {$wo_speech} {^{[<]}{[a-z0-9_ -]+}{[>][.!?]? *}$} {#VARIABLE {wo_speech} {&2}};
     #VARIABLE {wo_parsed_cmd} {pomoc};
     #VARIABLE {wo_parsed_arg} {-};
     #REGEX {$wo_speech} {^{wycen|zamow} czas {[1-9][0-9]{0,3}}{[.!?]? *}$}
@@ -181,7 +186,7 @@ wo_reset
             #IF {"$wo_parsed_cmd" == "jedz"} {#VARIABLE {wo_parsed_cmd} {jedz_cel}}
         }
         {
-            #REGEX {$wo_speech} {^{jedz|stop|stoj|pomoc|cele|zamow}{[.!?]? *}$}
+            #REGEX {$wo_speech} {^{jedz|stop|stoj|pomoc|cele|zamow|czas|zakoncz}{[.!?]? *}$}
             {
                 #VARIABLE {wo_parsed_cmd} {&1}
             }
@@ -367,6 +372,16 @@ wo_reset
         #VARIABLE {wo_job_arg} {$wo_quotes[$wo_found][arg]}
     };
     wo_is_customer;
+    #IF {"$wo_job_cmd" == "{czas|zakoncz}"}
+    {
+        #IF {!$wo_is_client || !$wo_paid || "$wo_mode" != "czas"}
+        {
+            wo_answer To polecenie przysluguje tylko aktualnemu klientowi wynajmu na czas.;
+            #RETURN
+        };
+        wo_rental_control $wo_job_cmd;
+        #RETURN
+    };
     #IF {"$wo_job_cmd" == "{jedz|jedz_cel|stop|cel}" || ("$wo_state" !== "idle" && "$wo_job_cmd" == "zamow" && $wo_paid && "$wo_mode" == "czas" && $wo_is_client)}
     {
         #IF {!$wo_is_client || !$wo_paid} {wo_answer Najpierw wydaj <zamow CEL> i oplac kurs. Obsluguje jednego pasazera.;#RETURN};
@@ -685,7 +700,7 @@ wo_reset
     #VARIABLE {wo_team_touched} {1};
     #SEND {zapros $wo_client_gen};
     wo_tell Przyjmij moje zaproszenie lub zapros mnie do swej druzyny. Po potwierdzeniu druzyny sprawdze miejsca w pojezdzie.;
-    #IF {"$wo_mode" == "czas"} {wo_tell Wynajem na $wo_minutes minut zaczal sie teraz. Szepnij <jedz CEL>, by wybrac trakt i ruszyc, lub <zamow CEL>, by tylko wybrac cel.};
+    #IF {"$wo_mode" == "czas"} {wo_tell Wynajem na $wo_minutes minut zaczal sie teraz. Szepnij <jedz CEL>, by wybrac trakt i ruszyc, lub <zamow CEL>, by tylko wybrac cel. <czas> poda pozostaly czas, a <zakoncz> zakonczy wynajem.};
     wo_team_update
 }
 
@@ -1122,6 +1137,46 @@ wo_reset
     #IF {"$saved[1]" != "ok"} {#SHOWME {<118>[Woznica] Nie zapisano statystyk.<088>}}
 }
 
+#NOP Wspolny zegar dla klienta i operatora. Zakonczenie uslugi nie przedluza zegara.;
+#ALIAS {wo_time_left}
+{
+    #VARIABLE {wo_time_remaining} {0};
+    #VARIABLE {wo_time_min} {0};
+    #VARIABLE {wo_time_sec} {0};
+    #IF {!$wo_paid || "$wo_mode" != "czas" || "$wo_state" == "{idle|blocked}"} {#RETURN};
+    #IF {"$wo_state" == "unload" && "$wo_unload_reason" != "odcinek"} {#RETURN};
+    #LOCAL {now} {};
+    #FORMAT {now} {%T} {};
+    #IF {$wo_hire_until <= $now} {#RETURN};
+    #MATH {wo_time_remaining} {$wo_hire_until - $now};
+    #MATH {wo_time_min} {$wo_time_remaining / 60};
+    #MATH {wo_time_sec} {$wo_time_remaining - $wo_time_min * 60}
+}
+#NOP Wywolywane tylko po potwierdzeniu tozsamosci aktualnego klienta.;
+#ALIAS {wo_rental_control}
+{
+    #IF {!$wo_enabled || !$wo_paid || "$wo_mode" != "czas" || !$wo_is_client} {#RETURN};
+    wo_time_left;
+    #IF {"%1" == "czas"}
+    {
+        wo_tell Pozostaly czas wynajmu: $wo_time_min min $wo_time_sec s.;
+        #RETURN
+    };
+    #IF {"%1" != "zakoncz"} {#RETURN};
+    #IF {!$wo_time_remaining}
+    {
+        wo_tell Wynajem juz sie skonczyl lub jest w trakcie zakonczenia.;
+        #RETURN
+    };
+    #FORMAT {wo_hire_until} {%T} {};
+    wo_tell Zgodnie z twoim zyczeniem koncze wynajem.;
+    #IF {"$wo_state" == "unload"}
+    {
+        #VARIABLE {wo_unload_reason} {zakonczyl_klient};
+        #RETURN
+    };
+    wo_end zakonczyl_klient
+}
 #ALIAS {wo_end}
 {
     #IF {$wo_enabled} {wo_receive_close};
@@ -1222,9 +1277,16 @@ wo_reset
             #SHOWME {[Woznica] Uslugi wylaczone.}
         };
         #CASE {"anuluj"} {wo_end anulowano};
+        #CASE {"czas"}
+        {
+            #IF {!$wo_paid || "$wo_mode" != "czas"} {#SHOWME {[Woznica] Brak wynajmu na czas.};#RETURN};
+            wo_time_left;
+            #SHOWME {[Woznica] Pozostaly czas wynajmu: $wo_time_min min $wo_time_sec s.}
+        };
         #CASE {"status"}
         {
-            #SHOWME {[Woznica] ON=$wo_enabled | $wo_state | klient $wo_client | cel $wo_goal | oplata $wo_received/$wo_price mdz | przyjmowanie $wo_receive_actual | druzyna $wo_team_ok | pasazer $wo_client_seat | osoby w wozie $wo_roster_count | wynajem do $wo_hire_until}
+            wo_time_left;
+            #SHOWME {[Woznica] ON=$wo_enabled | $wo_state | klient $wo_client | cel $wo_goal | oplata $wo_received/$wo_price mdz | przyjmowanie $wo_receive_actual | druzyna $wo_team_ok | pasazer $wo_client_seat | osoby w wozie $wo_roster_count | wynajem $wo_time_min min $wo_time_sec s}
         };
         #CASE {"config"} {#IF {"%2" == ""} {wo_show_config} {wo_set_config %2 %3}};
         #CASE {"skrot"} {wo_set_shortcut %2 %3};
@@ -1242,7 +1304,7 @@ wo_reset
         };
         #DEFAULT
         {
-            #SHOWME {/wo on|off|status|anuluj|stats};
+            #SHOWME {/wo on|off|status|czas|anuluj|stats};
             #SHOWME {/wo config stawka|minuta|platnosc|postoj|gotowosc|timeout WARTOSC};
             #SHOWME {/wo skrot NAZWA ID | /wo skroty}
         }

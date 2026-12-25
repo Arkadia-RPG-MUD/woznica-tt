@@ -21,10 +21,18 @@ liczenia monet odpowiedzi na pozostałe pytania czekają w kolejce.
 | `jedz` | Rozpoczęcie lub wznowienie opłaconego przejazdu |
 | `jedz CEL` | Tylko przy aktywnym opłaconym wynajmie czasowym: wybór nowego celu na postoju i wyjazd po sprawdzeniu miejsc, bez dopłaty |
 | `stop` / `stoj` | Postój na ustawiony czas, bez automatycznego wznowienia |
+| `czas` | Pozostałe minuty i sekundy wynajmu czasowego |
+| `zakoncz` | Wcześniejsze zakończenie własnego wynajmu czasowego; zatrzymanie i kontrola wysiadania |
 
 `jedz CEL` działa również wypowiedziane publicznie przez aktualnego
 klienta wynajmu czasowego (liczbowe ID nadal tylko szeptem). Podczas
 jazdy należy najpierw użyć `stop`. Nie zmienia celu zwykłego kursu.
+Polecenia `czas` i `zakoncz` działają również publicznie, ale tylko dla
+aktualnego opłaconego klienta wynajmu czasowego. `zakoncz` kończy
+zegar od razu; jeżeli trwa już wysiadanie po pośrednim odcinku,
+zmienia je w końcowe rozliczenie usługi. Niewykorzystany czas nie
+powoduje automatycznego zwrotu monet. Operator może sprawdzić pozostały
+czas lokalnie przez `/wo czas` lub `/wo status`.
 
 Woźnica reaguje na wiadomości skierowane bezpośrednio do niego
 (`mowi do ciebie`, `szepcze do ciebie`). Numer lokacji można podać
