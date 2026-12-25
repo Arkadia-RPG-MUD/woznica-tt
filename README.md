@@ -1,5 +1,14 @@
 # Woźnica 0.5.0 dla TinTin++
 
+## Timer anty-AFK
+
+Po zalogowaniu (GMCP Char.Info) niezależny timer wysyła `sp` co losowe
+600–900 sekund. Po każdym wysłaniu losuje nowy odstęp. Działa również,
+gdy usługi są wyłączone (`/wo off`), a rozłączenie anuluje oczekiwanie.
+`/antyafk on`, `/antyafk off` i `/antyafk status` służą do obsługi
+w bieżącej sesji. Aby domyślnie wyłączyć timer, dodaj w prywatnym
+`run.tin`, przed wczytaniem skryptu, `#VARIABLE {ark_keepalive_enabled} {0}`.
+
 ## Usługi woźnicy (dev 0.5.0)
 
 Moduł działa po włączeniu `/wo on`, po każdym zalogowaniu trzeba go włączyć

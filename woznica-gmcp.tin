@@ -167,9 +167,73 @@
     }
 }
 
+#NOP --- Niezalezny timer anty-AFK (10-15 minut od kazdego wyslania) ---;
+#IF {&{ark_keepalive_enabled} == 0} {#VARIABLE {ark_keepalive_enabled} {1}}
+#VARIABLE {ark_keepalive_logged} {0}
+#VARIABLE {ark_keepalive_due} {0}
+
+#ALIAS {ark_keepalive_reset}
+{
+    #UNDELAY {ark_keepalive_timer};
+    #VARIABLE {ark_keepalive_logged} {0};
+    #VARIABLE {ark_keepalive_due} {0}
+}
+#ALIAS {ark_keepalive_schedule}
+{
+    #UNDELAY {ark_keepalive_timer};
+    #VARIABLE {ark_keepalive_due} {0};
+    #IF {$ark_keepalive_enabled != 1 || !$ark_keepalive_logged || !$ark_bar_online} {#RETURN};
+    #LOCAL {seconds} {};
+    #MATH {seconds} {599 + (1d301)};
+    #FORMAT {ark_keepalive_due} {%T} {};
+    #MATH {ark_keepalive_due} {$ark_keepalive_due + $seconds};
+    #DELAY {ark_keepalive_timer} {ark_keepalive_fire} {$seconds}
+}
+#ALIAS {ark_keepalive_fire}
+{
+    #VARIABLE {ark_keepalive_due} {0};
+    #IF {$ark_keepalive_enabled == 1 && $ark_keepalive_logged && $ark_bar_online}
+    {
+        #SEND {sp};
+        ark_keepalive_schedule
+    }
+}
+#ALIAS {/antyafk}
+{
+    #SWITCH {"%1"}
+    {
+        #CASE {"on"}
+        {
+            #IF {$ark_keepalive_enabled != 1 || !$ark_keepalive_due}
+            {
+                #VARIABLE {ark_keepalive_enabled} {1};
+                ark_keepalive_schedule
+            };
+            #SHOWME {[Anty-AFK] Wlaczony.}
+        };
+        #CASE {"off"}
+        {
+            #VARIABLE {ark_keepalive_enabled} {0};
+            ark_keepalive_schedule;
+            #SHOWME {[Anty-AFK] Wylaczony.}
+        };
+        #DEFAULT
+        {
+            #IF {$ark_keepalive_enabled != 1} {#SHOWME {[Anty-AFK] Wylaczony. /antyafk on};#RETURN};
+            #IF {!$ark_keepalive_logged || !$ark_keepalive_due} {#SHOWME {[Anty-AFK] Wlaczony, czeka na logowanie.};#RETURN};
+            #LOCAL {remaining} {};
+            #FORMAT {remaining} {%T} {};
+            #MATH {remaining} {$ark_keepalive_due - $remaining};
+            #IF {$remaining < 0} {#LOCAL {remaining} {0}};
+            #SHOWME {[Anty-AFK] Nastepne sp za $remaining s. /antyafk off}
+        }
+    }
+}
+
 #NOP --- Polaczenie i logowanie ---;
 #EVENT {SESSION CONNECTED}
 {
+    ark_keepalive_reset;
     ark_bar_reset;
     wo_reset;
     ui_reset;
@@ -202,6 +266,7 @@
 
 #ACTION {^Witaj, %1. Podaj swe haslo:}
 {
+    ark_keepalive_reset;
     #IF {$login_pending == 1}
     {
         #VARIABLE {login_pending} {0};
@@ -223,6 +288,7 @@
 
 #EVENT {SESSION DISCONNECTED}
 {
+    ark_keepalive_reset;
     #IF {"$wo_state" != "idle" && ($wo_paid || $wo_received || $wo_gifts)}
     {
         wo_record end rozlaczenie $wo_origin $room_id $wo_received $wo_leg_steps
@@ -253,6 +319,11 @@
 #ALIAS {arkadia_char_info}
 {
     #VARIABLE {login_pending} {0};
+    #IF {!$ark_keepalive_logged && $ark_bar_online}
+    {
+        #VARIABLE {ark_keepalive_logged} {1};
+        ark_keepalive_schedule
+    };
     #SHOWME {<118>[Arkadia] Postac zalogowana (Char.Info).<088>};
     ark_name_gmcp;
     #IF {"$ark_char_data[object_num]" == "{[1-9][0-9]*}"} {#VARIABLE {ui_self} {$ark_char_data[object_num]}};

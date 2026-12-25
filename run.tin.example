@@ -16,5 +16,6 @@
 #NOP #VARIABLE {nav_timeout_seconds} {10};
 #NOP #VARIABLE {nav_track_unhashed} {1};
 #NOP #VARIABLE {arkadia_packet_patch} {0.5};
+#NOP #VARIABLE {ark_keepalive_enabled} {0};
 #NOP Pozostaw ponizsze polecenie na koncu pliku.;
 #READ {woznica-gmcp.tin}
