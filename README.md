@@ -15,14 +15,19 @@ liczenia monet odpowiedzi na pozostałe pytania czekają w kolejce.
 | `cele` | Skróty usług woźnicy |
 | `wycen novigrad` / `wycen 1234` | Cena i liczba odcinków przejezdnych wozem od aktualnego miejsca |
 | `zamow novigrad` / `zamow 1234` | Rezerwacja pojedynczego kursu i wycena |
+| `zamow` | Zamówienie ostatniej poprawnej wyceny tego klienta (cel lub czas) |
 | `wycen czas 15` / `zamow czas 15` | Wycena lub wynajem na 15 minut |
 | `zamow CEL` / `cel CEL` | Ustawienie kolejnego celu w ramach opłaconego wynajmu czasowego na postoju |
 | `jedz` | Rozpoczęcie lub wznowienie opłaconego przejazdu |
-| `stop` | Postój na ustawiony czas, bez automatycznego wznowienia |
+| `stop` / `stoj` | Postój na ustawiony czas, bez automatycznego wznowienia |
 
 Woźnica reaguje na wiadomości skierowane bezpośrednio do niego
 (`mowi do ciebie`, `szepcze do ciebie`). Numer lokacji można podać
-wyłącznie szeptem. Pozostałe polecenia można również wypowiedzieć.
+wyłącznie szeptem. Pozostałe polecenia można również wypowiedzieć do
+woźnicy. Komendy `jedz`, `stop` i `stoj` wypowiedziane publicznie
+(`mowi:`) działają tylko od aktualnego opłaconego klienta potwierdzonego
+przez GMCP. Komendy w odpowiedziach wyróżnione są jako `<zamow CEL>`
+itp. Klient może je wpisać również bez nawiasów.
 Odmiana nazwy postaci jest odczytywana przez `odmien` i zapamiętywana
 w pamięci sesji. Odpowiedzi są wysyłane do celownika, zaproszenia i
 dołączenie dopełniaczem. Przed przyjęciem zamówienia identyfikator klienta
@@ -36,6 +41,11 @@ Jeśli dokładny wspólny skrót jest nieprzejezdny, sprawdzany jest jego
 odpowiednik zakończony `w`, np. `noviw`. Domyślny skrót usług
 `novigrad` wskazuje lokację 836 (tablica). Cena dotyczy odcinków
 od miejsca startu, bez naliczania opłaty za samą lokację startową.
+Ostatnia poprawna wycena jest zapamiętana w sesji według jednoznacznego
+ID postaci z GMCP, a nie wspólnie dla wszystkich klientów. Samo
+`zamow` zleca wyceniony wcześniej cel (dokładne ID) lub czas; cena
+i dostępność trasy są ponownie weryfikowane od aktualnej lokacji.
+Bez rozpoznanej wyceny konieczne jest podanie celu lub czasu.
 
 ### Obsługa i konfiguracja
 
@@ -50,7 +60,7 @@ od miejsca startu, bez naliczania opłaty za samą lokację startową.
 | `/wo config platnosc 120` | Czas oczekiwania na wpłatę od chwili przygotowania sakwy, w sekundach |
 | `/wo config postoj 60` | Maksymalny postój po poleceniu stop, w sekundach |
 | `/wo config gotowosc 120` | Czas na dołączenie i pierwszy wyjazd po zapłacie, w sekundach |
-| `/wo config timeout 45` | Czas oczekiwania na zamknięcie plecaka lub kolejny wynik liczenia |
+| `/wo config timeout 45` | Czas oczekiwania na potwierdzenie przyjmowania, zamknięcie plecaka lub wynik liczenia |
 | `/wo skrot NAZWA ID` | Zapis skrótu usługi, jeśli do celu można dojechać wozem z aktualnej lokacji |
 | `/wo skroty` | Lista własnych skrótów usług |
 | `/wo stats` | Statystyki klientów |
@@ -58,6 +68,21 @@ od miejsca startu, bez naliczania opłaty za samą lokację startową.
 Ustawienia i skróty usług zapisują się w prywatnym pliku
 `woznica-config.tin`. Dotychczasowe `/woz stawka LICZBA_ZLOTA` i
 `/woz licz ODCINKI` nadal korzystają z tego samego cennika.
+
+Po `/wo on` skrypt wysyła `opcje przyjmowanie wylacz` i czeka na
+potwierdzenie gry. Nowa rezerwacja jest możliwa tylko przy potwierdzonym
+wyłączeniu przyjmowania. Po wycenie opcja pozostaje wyłączona.
+Przyjmowanie zostaje włączone dopiero po przygotowaniu pustej sakwy i
+kontrolnym liczeniu. Dopiero po potwierdzeniu `Wlaczone` klient dostaje
+prośbę o wpłatę. Każda wpłata zamyka przyjmowanie przed liczeniem;
+dopłata ponownie je otwiera do końca pierwotnego limitu. Anulowanie,
+błąd, wygaśnięcie rezerwacji i wyłączenie modułu pozostawiają przyjmowanie
+wyłączone. Gdy nie ma potwierdzenia opcji, skrypt nie prosi o zapłatę ani
+nie rozpoczyna nowej rezerwacji; sprawdź ustawienia i w razie potrzeby
+ponów `/wo on` w stanie bez zlecenia. Opcja gry jest globalna, więc
+podczas okna płatności nie można ograniczyć podarunków wyłącznie do
+wybranego klienta. Po rozłączeniu w trakcie płatności sprawdź opcję
+ręcznie (bez połączenia nie można jej zmienić).
 
 Przelicznik to 1 mithrylowa = 24 000 miedziaków, 1 złota = 240,
 1 srebrna = 12. Woźnica prosi o wpłatę dopiero po przeniesieniu monet
