@@ -75,6 +75,7 @@
     #VARIABLE {ark_seat} {poza};
     #VARIABLE {wo_driver_vehicle} {};
     #IF {$wo_enabled && "$wo_state" == "moving"} {wo_pause Woznica zsiadl};
+    #IF {$wo_enabled && "$wo_state" == "unload"} {wo_wagon_request unload};
     #IF {"$nav_mode" == "woz"} {nav_reset};
     #VARIABLE {ark_driving} {0};
     #VARIABLE {ark_pair} {none};
@@ -118,13 +119,15 @@
 {
     #LINE SUBSTITUTE {arguments;secure} {#VARIABLE {wo_driver_vehicle} {%%2}};
     #FORMAT {wo_driver_vehicle} {%l} {$wo_driver_vehicle};
-    ark_board bryczka
+    ark_board bryczka;
+    wo_own_boarded
 }
 #ACTION {^{[ >]*Siadasz (?:w|na) }{(?:[^.!?]+ )?wozie}{[.!]? *}$}
 {
     #LINE SUBSTITUTE {arguments;secure} {#VARIABLE {wo_driver_vehicle} {%%2}};
     #FORMAT {wo_driver_vehicle} {%l} {$wo_driver_vehicle};
-    ark_board woz
+    ark_board woz;
+    wo_own_boarded
 }
 #ACTION {^{[ >]*(?:Zsiadasz|Wstajesz) z (?:[^.!?]+ )?(?:wozu|bryczki)[.!]? *}$} {ark_dismount}
 

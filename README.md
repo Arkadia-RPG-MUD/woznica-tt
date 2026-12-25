@@ -101,20 +101,37 @@ zwrotów.
 
 Po pełnej wpłacie woźnica zaprasza klienta do drużyny, może też
 przyjąć zaproszenie klienta. Aktualne członkostwo potwierdza GMCP
-`Objects.Nums/Data`. Woźnica zajmuje miejsce w pojeździe po
-potwierdzeniu drużyny; klient zajmuje miejsce sam. Do wyjazdu konieczne
-są potwierdzone komunikaty siadania w pojeździe tego samego typu oraz
-polecenie `jedz` od klienta. Jeżeli dostępne są opisy obu miejsc,
-muszą być zgodne. Zsiadanie, utrata drużyny lub przerwanie chodzika
-wstrzymują jazdę. Po upływie limitu postoju zlecenie jest kończone.
+`Objects.Nums/Data`. Po potwierdzeniu drużyny oraz po każdym
+poleceniu `jedz` automat wysyła `obejrzyj swoj woz`. Rozpoznaje
+listę osób zarówno z wnętrza (`Poza toba w ... bryczce siedzi/siedza ...`),
+jak i z zewnątrz (`W ... bryczce siedzi/siedza ...`, analogicznie dla
+wozu). Jeżeli woźnica stoi obok pojazdu, zajmuje w nim miejsce i
+ponawia sprawdzenie. Dopiero po sprawdzeniu prosi klienta o zajęcie
+miejsca, jeżeli nie ma go na liście; już siedzącego nie prosi ponownie.
+Wyjazd następuje po wyraźnym `jedz`, potwierdzeniu drużyny i miejsca
+klienta w naszym pojeździe. Zsiadanie, utrata drużyny lub przerwanie
+chodzika wstrzymują jazdę. Po upływie limitu postoju zlecenie
+przechodzi do etapu wysiadania.
 Automatyczne wpłaty, wyjazdy i wstępowanie do drużyny nie działają,
 gdy moduł usług jest wyłączony.
 
 Przy wynajmie czasowym zegar biegnie od pełnej wpłaty; postoje
-wchodzą do wykupionego czasu. Po dojeździe do celu pojedynczego
-kursu woźnica opuszcza drużynę. W wynajmie czasowym drużyna jest
-utrzymywana pomiędzy kolejnymi celami aż do zakończenia usługi
-(w tym po wygaśnięciu limitu postoju). Po zakończeniu rezerwacji,
+wchodzą do wykupionego czasu. Po dojeździe do celu (również każdego
+odcinka wynajmu czasowego), wygaśnięciu wynajmu lub limitu postoju
+automat przechodzi do stanu `unload`. Prosi klienta i całą jego drużynę
+o `<wstan>` i ponawia sprawdzenie pojazdu co 5 sekund oraz po zdarzeniach
+zsiadania. Przypomnienia szeptem są wysyłane co 20 sekund. Do końca
+sprawdzania nie przyjmuje nowego zlecenia. Lista bagażu (np.
+`Bryczka jest calkiem pusta.`) nie ma żadnego wpływu na ocenę pasażerów.
+Jeśli została tylko jedna osoba, która nie jest klientem ani członkiem
+jego drużyny, automat rozpoznaje NPC przez `odmien` i dokładny token
+`woznica` w `Rozpoznawane nazwy:`, po czym jeszcze raz sprawdza listę.
+Dopiero jednoznaczne potwierdzenie, że nie ma pasażerów lub został sam
+potwierdzony NPC woźnica, pozwala zwolnić rezerwację i opuścić drużynę.
+Gdy trwa wynajem czasowy, po wysiadaniu drużyna pozostaje do następnego
+celu lub końca wynajmu. Nieznany komunikat o zajętości nie jest uznawany
+za pusty pojazd. Operator może awaryjnie przerwać sprawdzanie poleceniami
+`/wo anuluj` lub `/wo off` (bez potwierdzenia wysiadania). Po zakończeniu rezerwacji,
 utracie połączenia lub wyłączeniu automatu nie następuje samoczynne
 wznowienie starego kursu.
 

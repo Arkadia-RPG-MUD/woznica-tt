@@ -46,7 +46,26 @@
     #VARIABLE {wo_team_wait} {0};
     #VARIABLE {wo_ride_started} {0};
     #VARIABLE {wo_leg_from} {0};
-    #VARIABLE {wo_leg_steps} {0}
+    #VARIABLE {wo_leg_steps} {0};
+    #VARIABLE {wo_wagon_purpose} {};
+    #VARIABLE {wo_wagon_until} {0};
+    #VARIABLE {wo_wagon_due} {0};
+    #VARIABLE {wo_wagon_attempt} {0};
+    #VARIABLE {wo_board_intent} {};
+    #VARIABLE {wo_board_until} {0};
+    #VARIABLE {wo_wagon_kind} {nieznany};
+    #VARIABLE {wo_roster} {};
+    #VARIABLE {wo_roster_count} {0};
+    #VARIABLE {wo_party_names} {};
+    #VARIABLE {wo_party_ids} {};
+    #VARIABLE {wo_npc_name} {};
+    #VARIABLE {wo_npc_match} {0};
+    #VARIABLE {wo_npc_until} {0};
+    #VARIABLE {wo_npc_driver} {};
+    #VARIABLE {wo_npc_driver_id} {0};
+    #VARIABLE {wo_npc_rejected} {};
+    #VARIABLE {wo_unload_reason} {};
+    #VARIABLE {wo_unload_remind} {0}
 }
 
 #ALIAS {wo_reset}
@@ -168,7 +187,7 @@ wo_reset
 
 #ALIAS {wo_dialog}
 {
-    #IF {!$wo_enabled || "$wo_decl_name" !== "" || "$wo_state" == "{prep|count}"} {#RETURN};
+    #IF {!$wo_enabled || "$wo_decl_name" !== "" || "$wo_npc_name" !== "" || "$wo_state" == "{prep|count}"} {#RETURN};
     #WHILE {$wo_queue_first <= $wo_queue_last}
     {
         #IF {"$wo_state" == "{prep|count}"} {#RETURN};
@@ -196,6 +215,8 @@ wo_reset
 #ALIAS {wo_decl_header}
 {
     #VARIABLE {wo_decl_active} {0};
+    #VARIABLE {wo_npc_match} {0};
+    #IF {"$wo_npc_name" !== "" && "$ark_decl_name" == "$wo_npc_name"} {#VARIABLE {wo_npc_match} {1}};
     #IF {$wo_enabled && "$wo_decl_name" !== "" && "$ark_decl_name" == "$wo_decl_name"}
     {
         #VARIABLE {wo_decl_forms} {};
@@ -335,6 +356,7 @@ wo_reset
     #IF {"$wo_job_cmd" == "{jedz|stop|cel}" || ("$wo_state" !== "idle" && "$wo_job_cmd" == "zamow" && $wo_paid && "$wo_mode" == "czas" && $wo_is_client)}
     {
         #IF {!$wo_is_client || !$wo_paid} {wo_answer Najpierw wydaj <zamow CEL> i oplac kurs. Obsluguje jednego pasazera.;#RETURN};
+        #IF {"$wo_state" == "unload"} {wo_tell Najpierw wysiadzcie wszyscy z pojazdu.;#RETURN};
         #IF {"$wo_job_cmd" == "jedz"} {wo_start;#RETURN};
         #IF {"$wo_job_cmd" == "stop"} {wo_pause Klient prosil o postoj;#RETURN};
         #IF {"$wo_mode" !== "czas" || "$wo_state" == "moving"} {wo_answer Cel mozna zmienic po postoju w ramach wynajmu na czas.;#RETURN};
@@ -638,7 +660,7 @@ wo_reset
     #ELSE {wo_tell Dziekuje, naleznosc uregulowana.};
     #VARIABLE {wo_team_touched} {1};
     #SEND {zapros $wo_client_gen};
-    wo_tell Przyjmij moje zaproszenie lub zapros mnie do swej druzyny. Potem zajmij miejsce w pojezdzie.;
+    wo_tell Przyjmij moje zaproszenie lub zapros mnie do swej druzyny. Po potwierdzeniu druzyny sprawdze miejsca w pojezdzie.;
     #IF {"$wo_mode" == "czas"} {wo_tell Wynajem na $wo_minutes minut zaczal sie teraz. Szepnij <zamow CEL>, by wybrac trakt.};
     wo_team_update
 }
@@ -682,6 +704,19 @@ wo_reset
 #ALIAS {wo_team_update}
 {
     #IF {$wo_enabled != 1 || $wo_paid != 1 || "$wo_state" == "idle"} {#RETURN};
+    #LOCAL {id} {};
+    #LOCAL {name} {};
+    #FOREACH {*ui_present[]} {id}
+    {
+        #IF {$id == $ui_self || "$ui_objects[$id][avatar]" == "{true|1}"} {#CONTINUE};
+        #IF {"$ui_objects[$id][team]" == "{true|1}" || "$ui_objects[$id][team_leader]" == "{true|1}"}
+        {
+            #VARIABLE {wo_party_ids[$id]} {1};
+            #FORMAT {name} {%l} {$ui_objects[$id][desc]};
+            #IF {"$name" == "{[a-zA-ZĄąĆćĘęŁłŃńÓóŚśŹźŻż -]+}"} {#VARIABLE {wo_party_names[$name]} {1}}
+        }
+    };
+    #IF {"$wo_state" == "unload"} {#RETURN};
     #IF {$wo_team_wait && "$gmcp_module" == "objects.data" && (&{ui_packet[$wo_client_id][team]} || &{ui_packet[$wo_client_id][team_leader]})}
     {
         #VARIABLE {wo_team_wait} {0}
@@ -702,20 +737,244 @@ wo_reset
     #IF {!$wo_team_announced}
     {
         #VARIABLE {wo_team_announced} {1};
-        wo_tell Druzyna gotowa. Wydaj <usiadz w bryczce> lub <usiadz na wozie>. Kiedy obaj bedziemy siedziec, powiedz <jedz>.;
-        #IF {"$ark_seat" != "{bryczka|woz}"}
-        {
-            #SEND {usiadz w bryczce};
-            #UNTICKER {wo_seat_timer};
-            #DELAY {wo_seat_timer} {wo_try_wagon} {1.5}
-        }
+        #VARIABLE {wo_wagon_attempt} {0};
+        wo_wagon_request board
     }
 }
 #ALIAS {wo_try_wagon}
 {
-    #IF {$wo_paid && $wo_team_ok && "$ark_seat" != "{bryczka|woz}"} {#SEND {usiadz na wozie}}
+    #IF {$wo_paid && ($wo_team_ok || "$wo_state" == "unload") && "$ark_seat" != "{bryczka|woz}"} {#SEND {usiadz na wozie}}
 }
 
+#NOP Odczyt osob w naszym pojezdzie. "Bryczka jest calkiem pusta." dotyczy
+#NOP zawartosci, nie pasazerow; NIGDY nie jest dowodem pustych miejsc.
+#ALIAS {wo_wagon_request}
+{
+    #IF {!$wo_enabled || !$wo_paid || "$wo_state" == "moving"} {#RETURN};
+    #IF {"$wo_wagon_purpose" !== ""}
+    {
+        #IF {"%1" == "{start|unload}"} {#VARIABLE {wo_wagon_purpose} {%1}};
+        #RETURN
+    };
+    #VARIABLE {wo_wagon_purpose} {%1};
+    #FORMAT {wo_wagon_until} {%T} {};
+    #MATH {wo_wagon_until} {$wo_wagon_until + 5};
+    #SEND {obejrzyj swoj woz}
+}
+#ALIAS {wo_wagon_retry_later}
+{
+    #FORMAT {wo_wagon_due} {%T} {};
+    #MATH {wo_wagon_due} {$wo_wagon_due + 5}
+}
+#ALIAS {wo_own_boarded}
+{
+    #IF {!$wo_enabled || !$wo_paid} {#RETURN};
+    #LOCAL {purpose} {$wo_board_intent};
+    #VARIABLE {wo_board_intent} {};
+    #VARIABLE {wo_board_until} {0};
+    #VARIABLE {wo_wagon_attempt} {0};
+    #IF {"$wo_state" == "unload"} {wo_wagon_request unload;#RETURN};
+    #IF {$wo_team_ok && "$wo_state" == "{ready|paused}"}
+    {
+        #IF {"$purpose" == "start"} {wo_wagon_request start} {wo_wagon_request board}
+    }
+}
+#ALIAS {wo_roster_vehicle}
+{
+    #FORMAT {wo_driver_vehicle} {%l} {%2};
+    #IF {"$wo_driver_vehicle" == "{.*bryczce}"} {#VARIABLE {wo_wagon_kind} {bryczka}} {#VARIABLE {wo_wagon_kind} {woz}};
+    #IF {"%1" == "inside"} {#VARIABLE {ark_seat} {$wo_wagon_kind}} {#VARIABLE {ark_seat} {poza}}
+}
+#NOP "Poza toba" oznacza, ze siedzimy; "W/Na ..." ze ogladamy z zewnatrz.
+#ACTION {^{[ >]*}{(?:Poza toba )?}{[Ww]|[Nn]a} {(?:(?:[A-Za-zĄąĆćĘęŁłŃńÓóŚśŹźŻż -]+) )?(?:bryczce|wozie)} {siedzi|siedza} {[A-Za-zĄąĆćĘęŁłŃńÓóŚśŹźŻż, -]+}{[.] *}$}
+{
+    #IF {!$wo_enabled || !$wo_paid || "$wo_wagon_purpose" == ""} {#RETURN};
+    #IF {"%2" == ""} {wo_roster_vehicle outside {%4}} {wo_roster_vehicle inside {%4}};
+    #FORMAT {wo_roster} {%l} {%6};
+    wo_wagon_snapshot
+} {3}
+#NOP Akceptuj tylko jednoznaczne stwierdzenie braku innych osob.
+#ACTION {^{[ >]*}{(?:Poza toba )?}{[Ww]|[Nn]a} {(?:(?:[A-Za-zĄąĆćĘęŁłŃńÓóŚśŹźŻż -]+) )?(?:bryczce|wozie)} {nie siedzi nikt|nikt nie siedzi|nie ma nikogo}{[.] *}$}
+{
+    #IF {!$wo_enabled || !$wo_paid || "$wo_wagon_purpose" == ""} {#RETURN};
+    #IF {"%2" == ""} {wo_roster_vehicle outside {%4}} {wo_roster_vehicle inside {%4}};
+    #VARIABLE {wo_roster} {};
+    wo_wagon_snapshot
+} {3}
+#ALIAS {wo_wagon_snapshot}
+{
+    #LOCAL {purpose} {$wo_wagon_purpose};
+    #VARIABLE {wo_wagon_purpose} {};
+    #VARIABLE {wo_wagon_until} {0};
+    wo_wagon_retry_later;
+    #VARIABLE {wo_roster_count} {0};
+    #LOCAL {people} {$wo_roster};
+    #REPLACE {people} {, } {;};
+    #REPLACE {people} { i } {;};
+    #LOCAL {name} {};
+    #LOCAL {last} {};
+    #LOCAL {client_onboard} {0};
+    #IF {"$people" !== ""}
+    {
+        #FOREACH {$people} {name}
+        {
+            #IF {"$name" == ""} {#CONTINUE};
+            #MATH {wo_roster_count} {$wo_roster_count + 1};
+            #LOCAL {last} {$name};
+            #VARIABLE {wo_person} {$name};
+            wo_is_customer;
+            #IF {$wo_is_client} {#LOCAL {client_onboard} {1}}
+        }
+    };
+    #IF {$client_onboard}
+    {
+        #VARIABLE {wo_client_seat} {$wo_wagon_kind};
+        #VARIABLE {wo_client_vehicle} {$wo_driver_vehicle}
+    }
+    {
+        #VARIABLE {wo_client_seat} {poza};
+        #VARIABLE {wo_client_vehicle} {}
+    };
+    #IF {"$wo_state" == "unload" || "$purpose" == "unload"}
+    {
+        #IF {$wo_roster_count == 0} {wo_unload_clear;#RETURN};
+        #IF {$wo_roster_count == 1 && !$client_onboard} {wo_check_npc {$last}};
+        #RETURN
+    };
+    #IF {!$wo_team_ok || "$wo_state" != "{ready|paused}"} {#RETURN};
+    #IF {"$ark_seat" == "poza"}
+    {
+        #IF {"$wo_board_intent" == "" || "$purpose" == "start"} {#VARIABLE {wo_board_intent} {$purpose}};
+        #IF {!$wo_board_until}
+        {
+            #FORMAT {wo_board_until} {%T} {};
+            #MATH {wo_board_until} {$wo_board_until + 5};
+            #IF {"$wo_wagon_kind" == "woz"} {#SEND {usiadz na wozie}} {#SEND {usiadz w bryczce}}
+        };
+        #RETURN
+    };
+    #IF {!$client_onboard}
+    {
+        wo_tell Nie widze cie jeszcze na miejscach dla pasazerow. Wydaj <usiadz w bryczce> lub <usiadz na wozie>, a potem <jedz>.;
+        #RETURN
+    };
+    #IF {"$purpose" == "start"} {wo_start_confirmed;#RETURN};
+    wo_tell Widze, ze juz siedzisz w moim pojezdzie. Gdy bedziesz gotow, powiedz <jedz>.
+}
+#ALIAS {wo_check_npc}
+{
+    #LOCAL {name} {%1};
+    #VARIABLE {wo_person} {$name};
+    wo_find_person;
+    #IF {"$name" == "$wo_client" || &{wo_party_names[$name]} || ($wo_found > 0 && &{wo_party_ids[$wo_found]})} {#RETURN};
+    #IF {"$name" == "$wo_npc_driver" && (!$wo_npc_driver_id || $wo_npc_driver_id == $wo_found)}
+    {
+        wo_unload_clear;
+        #RETURN
+    };
+    #IF {"$name" == "$wo_npc_rejected" || "$wo_npc_name" !== "" || "$wo_decl_name" !== "" || $ark_decl_active} {#RETURN};
+    #VARIABLE {wo_npc_name} {$name};
+    #VARIABLE {wo_npc_match} {0};
+    #FORMAT {wo_npc_until} {%T} {};
+    #MATH {wo_npc_until} {$wo_npc_until + 8};
+    #SEND {odmien $wo_npc_name}
+}
+#ACTION {^{[ >]*}Rozpoznawane nazwy: {[^.!?]+}{[.] *}$}
+{
+    #IF {!$wo_enabled || "$wo_state" != "unload" || "$wo_npc_name" == "" || !$wo_npc_match} {#RETURN};
+    #LOCAL {names} {%2};
+    #IF {"$names" == "{(?:.*[ ,])?woznica(?:[ ,].*)?}"}
+    {
+        #VARIABLE {wo_npc_driver} {$wo_npc_name};
+        #VARIABLE {wo_person} {$wo_npc_name};
+        wo_find_person;
+        #VARIABLE {wo_npc_driver_id} {$wo_found}
+    }
+    {
+        #VARIABLE {wo_npc_rejected} {$wo_npc_name}
+    };
+    #VARIABLE {wo_npc_name} {};
+    #VARIABLE {wo_npc_match} {0};
+    #VARIABLE {wo_npc_until} {0};
+    #NOP Po odmien sprawdz ponownie liste - ktos mogl w miedzyczasie wsiasc.;
+    wo_wagon_request unload
+} {3}
+#ALIAS {wo_wagon_tick}
+{
+    #LOCAL {now} {%1};
+    #IF {$wo_board_until > 0 && $now >= $wo_board_until}
+    {
+        #VARIABLE {wo_board_intent} {};
+        #VARIABLE {wo_board_until} {0};
+        #SHOWME {<118>[Woznica] Brak potwierdzenia zajecia miejsca w pojezdzie.<088>}
+    };
+    #IF {"$wo_npc_name" !== "" && $now >= $wo_npc_until}
+    {
+        #VARIABLE {wo_npc_name} {};
+        #VARIABLE {wo_npc_match} {0};
+        #VARIABLE {wo_npc_until} {0}
+    };
+    #IF {"$wo_wagon_purpose" !== "" && $now >= $wo_wagon_until}
+    {
+        #LOCAL {purpose} {$wo_wagon_purpose};
+        #VARIABLE {wo_wagon_purpose} {};
+        #VARIABLE {wo_wagon_until} {0};
+        wo_wagon_retry_later;
+        #IF {"$wo_state" != "unload" && "$ark_seat" != "{bryczka|woz}" && !$wo_wagon_attempt}
+        {
+            #VARIABLE {wo_wagon_attempt} {1};
+            #SEND {usiadz w bryczce};
+            #UNTICKER {wo_seat_timer};
+            #DELAY {wo_seat_timer} {wo_try_wagon} {1.5}
+        }
+        {
+            #SHOWME {<118>[Woznica] Brak potwierdzonej listy pasazerow. Sprawdz swoj woz.<088>};
+            #IF {"$purpose" == "start"} {wo_tell Nie mam pewnosci, kto siedzi w wozie. Ponow <jedz> po zajeciu miejsca.}
+        }
+    };
+    #IF {"$wo_state" != "unload"} {#RETURN};
+    #IF {$wo_unload_remind > 0 && $now >= $wo_unload_remind}
+    {
+        #MATH {wo_unload_remind} {$now + 20};
+        wo_tell Prosze, opusc pojazd wraz z cala druzyna. Wydajcie <wstan>.
+    };
+    #IF {"$wo_npc_name" == "" && "$wo_wagon_purpose" == "" && $now >= $wo_wagon_due} {wo_wagon_request unload}
+}
+#ALIAS {wo_unload_begin}
+{
+    #IF {"$wo_state" == "moving"} {nav_stop};
+    #VARIABLE {wo_state} {unload};
+    #VARIABLE {wo_unload_reason} {%1};
+    #VARIABLE {wo_ready_until} {0};
+    #VARIABLE {wo_stop_until} {0};
+    #VARIABLE {wo_wagon_attempt} {0};
+    #VARIABLE {wo_board_intent} {};
+    #VARIABLE {wo_board_until} {0};
+    #FORMAT {wo_unload_remind} {%T} {};
+    #MATH {wo_unload_remind} {$wo_unload_remind + 20};
+    wo_tell Prosze, opusc pojazd wraz z cala druzyna. Wydajcie <wstan>.;
+    wo_wagon_request unload
+}
+#ALIAS {wo_unload_clear}
+{
+    #IF {"$wo_state" != "unload"} {#RETURN};
+    #SHOWME {[Woznica] Potwierdzono wysiadanie wszystkich pasazerow.};
+    #IF {"$wo_unload_reason" == "odcinek"}
+    {
+        #LOCAL {now} {};
+        #FORMAT {now} {%T} {};
+        #IF {$wo_hire_until > 0 && $now < $wo_hire_until}
+        {
+            #VARIABLE {wo_state} {ready};
+            #VARIABLE {wo_unload_reason} {};
+            #VARIABLE {wo_unload_remind} {0};
+            wo_tell Szepnij <zamow CEL>, jesli chcesz jechac dalej w ramach wynajmu.;
+            #RETURN
+        };
+        #VARIABLE {wo_unload_reason} {koniec_wynajmu}
+    };
+    wo_finish_order $wo_unload_reason
+}
 #ACTION {^{[ >]*}{[A-Za-zĄąĆćĘęŁłŃńÓóŚśŹźŻż -]+} siada {w|na} {[^.!?]*}{bryczce|wozie}{[.] *}$}
 {
     #IF {!$wo_enabled || !$wo_paid} {#RETURN};
@@ -727,7 +986,7 @@ wo_reset
     {
         #FORMAT {wo_client_vehicle} {%l} {$wo_seat_desc};
         #IF {"$seat" == "bryczce"} {#VARIABLE {wo_client_seat} {bryczka}} {#VARIABLE {wo_client_seat} {woz}};
-        wo_tell Miejsce zajete. Powiedz <jedz>, gdy bedziesz gotow.
+        #IF {"$wo_state" == "{ready|paused}"} {wo_wagon_request board}
     }
 } {3}
 #ACTION {^{[ >]*}{[A-Za-zĄąĆćĘęŁłŃńÓóŚśŹźŻż -]+} {zsiada|wstaje} z {[^.!?]*}{bryczki|wozu}{[.] *}$}
@@ -740,7 +999,8 @@ wo_reset
         #VARIABLE {wo_client_seat} {poza};
         #VARIABLE {wo_client_vehicle} {};
         #IF {"$wo_state" == "moving"} {wo_pause Klient zsiadl}
-    }
+    };
+    #IF {"$wo_state" == "unload" && "$wo_npc_name" == ""} {wo_wagon_request unload}
 } {3}
 
 #ALIAS {wo_can_ride}
@@ -760,6 +1020,12 @@ wo_reset
     #IF {"$wo_state" == "moving"} {wo_tell Jestesmy juz w drodze.;#RETURN};
     #IF {"$wo_state" != "{ready|paused}"} {wo_tell Chwile cierpliwosci.;#RETURN};
     #IF {!$wo_goal} {wo_tell Najpierw szepnij <zamow CEL>.;#RETURN};
+    #IF {!$wo_team_ok} {wo_tell Najpierw potrzebuje potwierdzenia druzyny.;#RETURN};
+    wo_wagon_request start
+}
+#ALIAS {wo_start_confirmed}
+{
+    #IF {"$wo_state" != "{ready|paused}" || !$wo_goal} {#RETURN};
     wo_can_ride;
     #IF {!$wo_ride_ok} {wo_tell Potrzebuje potwierdzenia druzyny i miejsca w tym samym pojezdzie. Usiadz, potem powiedz <jedz>.;#RETURN};
     #IF {"$nav_mode" != "idle" || $ark_driving} {wo_tell Najpierw zaczekaj na postoj wozu.;#RETURN};
@@ -779,7 +1045,9 @@ wo_reset
 
 #ALIAS {wo_pause}
 {
-    #IF {!$wo_paid || "$wo_state" == "blocked"} {#RETURN};
+    #IF {!$wo_paid || "$wo_state" == "{blocked|unload}"} {#RETURN};
+    #IF {"$wo_wagon_purpose" == "start"} {#VARIABLE {wo_wagon_purpose} {board}};
+    #IF {"$wo_board_intent" == "start"} {#VARIABLE {wo_board_intent} {board}};
     #IF {"$wo_state" == "moving"} {nav_stop};
     #VARIABLE {wo_state} {paused};
     #IF {$wo_stop_until == 0}
@@ -820,14 +1088,7 @@ wo_reset
     };
     #VARIABLE {wo_goal} {0};
     #VARIABLE {wo_ride_started} {0};
-    #IF {"$wo_mode" == "czas"}
-    {
-        #VARIABLE {wo_state} {ready};
-        wo_tell Szepnij <zamow CEL>, jesli chcesz jechac dalej w ramach wynajmu.
-    }
-    {
-        wo_end dojazd
-    }
+    #IF {"$wo_mode" == "czas"} {wo_unload_begin odcinek} {wo_unload_begin dojazd}
 }
 
 #ALIAS {wo_record}
@@ -841,6 +1102,16 @@ wo_reset
 {
     #IF {$wo_enabled} {wo_receive_close};
     #IF {"$wo_state" == "idle"} {#RETURN};
+    #IF {$wo_paid && "%1" != "{anulowano|wylaczono}"}
+    {
+        #IF {"$wo_state" != "unload"} {wo_unload_begin %1};
+        #RETURN
+    };
+    #IF {"$wo_state" == "unload"} {#SHOWME {<118>[Woznica] Reczne zakonczenie bez potwierdzenia wysiadania.<088>}};
+    wo_finish_order %1
+}
+#ALIAS {wo_finish_order}
+{
     #IF {"$wo_state" == "moving"} {nav_stop};
     #IF {$wo_paid && $wo_team_touched} {#SEND {porzuc druzyne}};
     #IF {"%1" != "dojazd"}
@@ -884,6 +1155,12 @@ wo_reset
     };
     wo_dialog;
     #IF {"$wo_state" == "{idle|blocked}"} {#RETURN};
+    #IF {$wo_paid} {wo_wagon_tick $now};
+    #IF {"$wo_state" == "unload"}
+    {
+        #IF {"$wo_unload_reason" == "odcinek" && $wo_hire_until > 0 && $now >= $wo_hire_until} {#VARIABLE {wo_unload_reason} {koniec_wynajmu}};
+        #RETURN
+    };
     #IF {$wo_bag_wait && $now >= $wo_io_until} {wo_block Brak potwierdzenia zamkniecia plecaka;#RETURN};
     #IF {$wo_count_index > 0 && $now >= $wo_io_until} {wo_block Brak konca liczenia monet;#RETURN};
     #IF {"$wo_state" == "pay" && $wo_wait_until > 0 && $now >= $wo_wait_until} {wo_end brak_wplaty;#RETURN};
@@ -923,7 +1200,7 @@ wo_reset
         #CASE {"anuluj"} {wo_end anulowano};
         #CASE {"status"}
         {
-            #SHOWME {[Woznica] ON=$wo_enabled | $wo_state | klient $wo_client | cel $wo_goal | oplata $wo_received/$wo_price mdz | przyjmowanie $wo_receive_actual | druzyna $wo_team_ok | pasazer $wo_client_seat | wynajem do $wo_hire_until}
+            #SHOWME {[Woznica] ON=$wo_enabled | $wo_state | klient $wo_client | cel $wo_goal | oplata $wo_received/$wo_price mdz | przyjmowanie $wo_receive_actual | druzyna $wo_team_ok | pasazer $wo_client_seat | osoby w wozie $wo_roster_count | wynajem do $wo_hire_until}
         };
         #CASE {"config"} {#IF {"%2" == ""} {wo_show_config} {wo_set_config %2 %3}};
         #CASE {"skrot"} {wo_set_shortcut %2 %3};
