@@ -123,6 +123,8 @@ wo_reset
 }
 #ALIAS {wo_tell}
 {
+    #NOP Nie szepcz do nieobecnego klienta (np. na postoju wynajmu).;
+    #IF {$wo_client_id > 0 && !&{ui_present[$wo_client_id]}} {#RETURN};
     #LOCAL {wo_reply_dat} {$wo_client_dat};
     #LOCAL {wo_reply_text} {%0};
     wo_reply
@@ -748,11 +750,24 @@ wo_reset
 {
     #IF {$wo_enabled && $wo_paid} {wo_team_lost}
 } {3}
+#NOP Uniewaznij oczekujace sprawdzanie miejsc / wyjazd, ale nie kontrole wysiadania.;
+#ALIAS {wo_cancel_board}
+{
+    #IF {"$wo_wagon_purpose" == "{board|start}"}
+    {
+        #VARIABLE {wo_wagon_purpose} {};
+        #VARIABLE {wo_wagon_until} {0}
+    };
+    #VARIABLE {wo_board_intent} {};
+    #VARIABLE {wo_board_until} {0};
+    #VARIABLE {wo_wagon_attempt} {0};
+    #UNTICKER {wo_seat_timer}
+}
 #ALIAS {wo_team_lost}
 {
     #VARIABLE {wo_team_wait} {1};
     #VARIABLE {wo_team_ok} {0};
-    #VARIABLE {wo_team_announced} {0};
+    wo_cancel_board;
     #VARIABLE {wo_client_seat} {nieznany};
     #VARIABLE {wo_client_vehicle} {};
     #IF {"$wo_state" == "moving"} {wo_pause Rozpad druzyny};
@@ -787,13 +802,15 @@ wo_reset
     };
     #IF {!$wo_team_ok}
     {
-        #VARIABLE {wo_team_announced} {0};
+        wo_cancel_board;
         #VARIABLE {wo_client_seat} {nieznany};
         #VARIABLE {wo_client_vehicle} {};
         #IF {"$wo_state" == "moving"} {wo_pause Brak klienta w druzynie};
         #RETURN
     };
-    #IF {!$wo_team_announced}
+    #NOP Tylko pierwsze potwierdzenie druzyny dla zlecenia.;
+    #NOP Nie resetuj przy opuszczeniu lokacji ani po powrocie klienta na postoj.;
+    #IF {!$wo_team_announced && "$wo_state" == "ready"}
     {
         #VARIABLE {wo_team_announced} {1};
         #VARIABLE {wo_wagon_attempt} {0};
@@ -802,7 +819,7 @@ wo_reset
 }
 #ALIAS {wo_try_wagon}
 {
-    #IF {$wo_paid && ($wo_team_ok || "$wo_state" == "unload") && "$ark_seat" != "{bryczka|woz}"} {#SEND {usiadz na wozie}}
+    #IF {$wo_paid && $wo_team_ok && "$wo_board_intent" == "{board|start}" && "$ark_seat" != "{bryczka|woz}"} {#SEND {usiadz na wozie}}
 }
 
 #NOP Odczyt osob w naszym pojezdzie. "Bryczka jest calkiem pusta." dotyczy
@@ -810,6 +827,7 @@ wo_reset
 #ALIAS {wo_wagon_request}
 {
     #IF {!$wo_enabled || !$wo_paid || "$wo_state" == "moving"} {#RETURN};
+    #IF {"%1" == "{board|start}" && (!$wo_team_ok || "$wo_state" != "{ready|paused}")} {#RETURN};
     #IF {"$wo_wagon_purpose" !== ""}
     {
         #IF {"%1" == "{start|unload}"} {#VARIABLE {wo_wagon_purpose} {%1}};
@@ -832,11 +850,10 @@ wo_reset
     #VARIABLE {wo_board_intent} {};
     #VARIABLE {wo_board_until} {0};
     #VARIABLE {wo_wagon_attempt} {0};
+    #UNTICKER {wo_seat_timer};
     #IF {"$wo_state" == "unload"} {wo_wagon_request unload;#RETURN};
-    #IF {$wo_team_ok && "$wo_state" == "{ready|paused}"}
-    {
-        #IF {"$purpose" == "start"} {wo_wagon_request start} {wo_wagon_request board}
-    }
+    #IF {$wo_team_ok && "$wo_state" == "{ready|paused}" && "$purpose" == "{board|start}"}
+    {wo_wagon_request $purpose}
 }
 #ALIAS {wo_roster_vehicle}
 {
@@ -965,6 +982,7 @@ wo_reset
     {
         #VARIABLE {wo_board_intent} {};
         #VARIABLE {wo_board_until} {0};
+        #UNTICKER {wo_seat_timer};
         #SHOWME {<118>[Woznica] Brak potwierdzenia zajecia miejsca w pojezdzie.<088>}
     };
     #IF {"$wo_npc_name" !== "" && $now >= $wo_npc_until}
@@ -979,9 +997,11 @@ wo_reset
         #VARIABLE {wo_wagon_purpose} {};
         #VARIABLE {wo_wagon_until} {0};
         wo_wagon_retry_later;
-        #IF {"$wo_state" != "unload" && "$ark_seat" != "{bryczka|woz}" && !$wo_wagon_attempt}
+        #IF {"$wo_state" != "unload" && $wo_team_ok && "$ark_seat" != "{bryczka|woz}" && !$wo_wagon_attempt && "$purpose" == "{board|start}"}
         {
             #VARIABLE {wo_wagon_attempt} {1};
+            #VARIABLE {wo_board_intent} {$purpose};
+            #MATH {wo_board_until} {$now + 5};
             #SEND {usiadz w bryczce};
             #UNTICKER {wo_seat_timer};
             #DELAY {wo_seat_timer} {wo_try_wagon} {1.5}
@@ -1044,8 +1064,8 @@ wo_reset
     #IF {$wo_is_client}
     {
         #FORMAT {wo_client_vehicle} {%l} {$wo_seat_desc};
-        #IF {"$seat" == "bryczce"} {#VARIABLE {wo_client_seat} {bryczka}} {#VARIABLE {wo_client_seat} {woz}};
-        #IF {"$wo_state" == "{ready|paused}"} {wo_wagon_request board}
+        #NOP Samo zajecie miejsca to tylko aktualizacja stanu.;
+        #IF {"$seat" == "bryczce"} {#VARIABLE {wo_client_seat} {bryczka}} {#VARIABLE {wo_client_seat} {woz}}
     }
 } {3}
 #ACTION {^{[ >]*}{[A-Za-zĄąĆćĘęŁłŃńÓóŚśŹźŻż -]+} {zsiada|wstaje} z {[^.!?]*}{bryczki|wozu}{[.] *}$}
@@ -1057,6 +1077,7 @@ wo_reset
     {
         #VARIABLE {wo_client_seat} {poza};
         #VARIABLE {wo_client_vehicle} {};
+        wo_cancel_board;
         #IF {"$wo_state" == "moving"} {wo_pause Klient zsiadl}
     };
     #IF {"$wo_state" == "unload" && "$wo_npc_name" == ""} {wo_wagon_request unload}
@@ -1080,6 +1101,7 @@ wo_reset
     #IF {"$wo_state" != "{ready|paused}"} {wo_tell Chwile cierpliwosci.;#RETURN};
     #IF {!$wo_goal} {wo_tell Najpierw szepnij <zamow CEL>.;#RETURN};
     #IF {!$wo_team_ok} {wo_tell Najpierw potrzebuje potwierdzenia druzyny.;#RETURN};
+    #VARIABLE {wo_team_announced} {1};
     wo_wagon_request start
 }
 #ALIAS {wo_start_confirmed}
@@ -1105,8 +1127,7 @@ wo_reset
 #ALIAS {wo_pause}
 {
     #IF {!$wo_paid || "$wo_state" == "{blocked|unload}"} {#RETURN};
-    #IF {"$wo_wagon_purpose" == "start"} {#VARIABLE {wo_wagon_purpose} {board}};
-    #IF {"$wo_board_intent" == "start"} {#VARIABLE {wo_board_intent} {board}};
+    wo_cancel_board;
     #IF {"$wo_state" == "moving"} {nav_stop};
     #VARIABLE {wo_state} {paused};
     #IF {$wo_stop_until == 0}

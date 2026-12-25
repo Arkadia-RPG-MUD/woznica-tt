@@ -159,8 +159,14 @@ zwrotów.
 
 Po pełnej wpłacie woźnica zaprasza klienta do drużyny, może też
 przyjąć zaproszenie klienta. Aktualne członkostwo potwierdza GMCP
-`Objects.Nums/Data`. Po potwierdzeniu drużyny oraz po każdym
-poleceniu `jedz` automat wysyła `obejrzyj swoj woz`. Rozpoznaje
+`Objects.Nums/Data`. Tylko przy pierwszym potwierdzeniu drużyny w ramach
+zlecenia oraz po każdym poleceniu `jedz` automat wysyła
+`obejrzyj swoj woz`. Sama nieobecność, powrót lub zajęcie miejsca przez
+klienta na postoju aktualizują dane bez ponawiania oględzin i szeptów.
+Utrata obecności lub drużyny anuluje oczekujące sprawdzanie miejsc
+i zamiar wyjazdu; do wznowienia potrzebne jest nowe polecenie `jedz`.
+Woźnica nie szepcze do klienta, którego nie ma na liście GMCP.
+Rozpoznaje
 listę osób zarówno z wnętrza (`Poza toba w ... bryczce siedzi/siedza ...`),
 jak i z zewnątrz (`W ... bryczce siedzi/siedza ...`, analogicznie dla
 wozu). Jeżeli woźnica stoi obok pojazdu, zajmuje w nim miejsce i
@@ -178,7 +184,7 @@ wchodzą do wykupionego czasu. Po dojeździe do celu (również każdego
 odcinka wynajmu czasowego), wygaśnięciu wynajmu lub limitu postoju
 automat przechodzi do stanu `unload`. Prosi klienta i całą jego drużynę
 o `<wstan>` i ponawia sprawdzenie pojazdu co 5 sekund oraz po zdarzeniach
-zsiadania. Przypomnienia szeptem są wysyłane co 20 sekund. Do końca
+zsiadania. Przypomnienia szeptem są wysyłane co 20 sekund, jeśli klient jest obecny. Do końca
 sprawdzania nie przyjmuje nowego zlecenia. Lista bagażu (np.
 `Bryczka jest calkiem pusta.`) nie ma żadnego wpływu na ocenę pasażerów.
 Jeśli została tylko jedna osoba, która nie jest klientem ani członkiem
