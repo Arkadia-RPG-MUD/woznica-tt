@@ -105,7 +105,8 @@ ark_name_reset
         #DELAY {ark_decl_timer} {#VARIABLE {ark_decl_active} {0}} {5}
     }
 }
-#ACTION {^{[ >]*}{Mianownik|Dopelniacz|Celownik|Biernik|Narzednik|Miejscownik}{: +}{[a-zA-ZĄąĆćĘęŁłŃńÓóŚśŹźŻż -]+}{[,.] *}$}
+#NOP Znaki koncowe i odstep przed nimi nie naleza do odmiany.;
+#ACTION {^{[ >]*}{Mianownik|Dopelniacz|Celownik|Biernik|Narzednik|Miejscownik}{: +}{[a-zA-ZĄąĆćĘęŁłŃńÓóŚśŹźŻż-]+(?: +[a-zA-ZĄąĆćĘęŁłŃńÓóŚśŹźŻż-]+)*}{ *[,.] *}$}
 {
     #LOCAL {decl_case} {%2};
     #LOCAL {decl_value} {%4};

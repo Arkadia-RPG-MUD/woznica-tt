@@ -186,7 +186,8 @@ wo_reset
 {
     #IF {!$wo_decl_active} {#RETURN};
     #FORMAT {wo_case} {%l} {%1};
-    #VARIABLE {wo_decl_forms[$wo_case]} {%2};
+    #NOP Normalizuj nazwy adresatow do malych liter przed uzyciem w poleceniach.;
+    #FORMAT {wo_decl_forms[$wo_case]} {%l} {%2};
     #IF {"$wo_case" !== "miejscownik"} {#RETURN};
     #VARIABLE {wo_decl_active} {0};
     #FORMAT {wo_decl_mianownik} {%l} {$wo_decl_forms[mianownik]};
