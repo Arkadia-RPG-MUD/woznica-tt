@@ -166,12 +166,20 @@ ui_reset
 {
     #LOCAL {id} {};
     #LOCAL {key} {};
+    #LOCAL {wirekey} {};
     #FOREACH {*ui_packet[]} {id}
     {
         #IF {"$id" == "{[1-9][0-9]*}"}
         {
             #FOREACH {living;avatar;team;team_leader;enemy;attack_num;attack_target;defense_target;hp;desc} {key}
             {
+                #IF {!&{ui_packet[$id][$key]}}
+                {
+                    #NOP TT++ GMCP usuwa podkreslenia z nazw pol.;
+                    #LOCAL {wirekey} {$key};
+                    #REPLACE {wirekey} {_} {};
+                    #IF {&{ui_packet[$id][$wirekey]}} {#VARIABLE {ui_packet[$id][$key]} {$ui_packet[$id][$wirekey]}}
+                };
                 #IF {&{ui_packet[$id][$key]}}
                 {
                     #VARIABLE {ui_objects[$id][$key]} {$ui_packet[$id][$key]}

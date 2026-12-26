@@ -38,6 +38,7 @@
 #READ {reklama.tin}
 #READ {stan.tin}
 #READ {okna.tin}
+#READ {upo.tin}
 
 #READ {woznica-automat.tin}
 
@@ -234,6 +235,7 @@
 #EVENT {SESSION CONNECTED}
 {
     ark_keepalive_reset;
+    upo_session_reset;
     ark_bar_reset;
     wo_reset;
     ui_reset;
@@ -289,6 +291,7 @@
 #EVENT {SESSION DISCONNECTED}
 {
     ark_keepalive_reset;
+    upo_session_reset;
     #IF {"$wo_state" != "idle" && ($wo_paid || $wo_received || $wo_gifts)}
     {
         wo_record end rozlaczenie $wo_origin $room_id $wo_received $wo_leg_steps
@@ -326,6 +329,7 @@
     };
     #SHOWME {<118>[Arkadia] Postac zalogowana (Char.Info).<088>};
     ark_name_gmcp;
+    #IF {!&{ark_char_data[object_num]} && &{ark_char_data[objectnum]}} {#VARIABLE {ark_char_data[object_num]} {$ark_char_data[objectnum]}};
     #IF {"$ark_char_data[object_num]" == "{[1-9][0-9]*}"} {#VARIABLE {ui_self} {$ark_char_data[object_num]}};
     #IF {$ark_bar_requested == 0}
     {
@@ -371,11 +375,11 @@
     ui_unpack;
     #SWITCH {"$gmcp_module"}
     {
-        #CASE {"char.info"} {#VARIABLE {ark_char_data} {$ui_packet};arkadia_char_info};
-        #CASE {"char.state"} {#VARIABLE {ark_bar_packet} {$ui_packet};ark_bar_update};
-        #CASE {"room.info"} {#VARIABLE {room_data} {$ui_packet};arkadia_room_info;ark_room_draw};
-        #CASE {"objects.nums"} {ui_numbers};
-        #CASE {"objects.data"} {ui_data};
+        #CASE {"char.info"} {#VARIABLE {ark_char_data} {$ui_packet};arkadia_char_info;upo_changed};
+        #CASE {"char.state"} {#VARIABLE {ark_bar_packet} {$ui_packet};ark_bar_update;upo_changed};
+        #CASE {"room.info"} {#VARIABLE {room_data} {$ui_packet};arkadia_room_info;ark_room_draw;upo_room_update};
+        #CASE {"objects.nums"} {ui_numbers;upo_nums_update};
+        #CASE {"objects.data"} {ui_data;upo_data_update};
         #CASE {"gmcp_msgs"} {ui_message}
     }
 }

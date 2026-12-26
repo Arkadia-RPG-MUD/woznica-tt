@@ -3,3 +3,5 @@
 __pycache__/
 /woznica-config.tin
 /woznica-statystyki.jsonl
+
+upo-config.tin

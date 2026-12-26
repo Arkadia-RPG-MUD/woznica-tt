@@ -1,0 +1,862 @@
+#NOP UPO Team Auto v0.1-tt - port dostarczonego modulu Mudleta.;
+#NOP Natywne TT++: obiekty i zmeczenie z istniejacego GMCP, jednorazowe opoznienia.;
+#VARIABLE {upo_version} {v0.1-tt}
+#VARIABLE {upo_enabled} {0}
+#VARIABLE {upo_spec}
+{
+    {showmessages} {{name}{showMessages}{default}{0}{type}{bool}{min}{0}{max}{0}}
+    {supportteammatesenabled} {{name}{supportTeammatesEnabled}{default}{1}{type}{bool}{min}{0}{max}{0}}
+    {attackdelaymin} {{name}{attackDelayMin}{default}{1}{type}{number}{min}{0}{max}{2147483}}
+    {attackdelaymax} {{name}{attackDelayMax}{default}{3}{type}{number}{min}{0}{max}{2147483}}
+    {supportdelaymin} {{name}{supportDelayMin}{default}{1}{type}{number}{min}{0}{max}{2147483}}
+    {supportdelaymax} {{name}{supportDelayMax}{default}{2}{type}{number}{min}{0}{max}{2147483}}
+    {commandlockseconds} {{name}{commandLockSeconds}{default}{4}{type}{number}{min}{0.001}{max}{2147483}}
+    {autobreakenabled} {{name}{autoBreakEnabled}{default}{1}{type}{bool}{min}{0}{max}{0}}
+    {breakmaxfatigue} {{name}{breakMaxFatigue}{default}{4}{type}{int}{min}{0}{max}{9}}
+    {breakdelaymin} {{name}{breakDelayMin}{default}{0.8}{type}{number}{min}{0}{max}{2147483}}
+    {breakdelaymax} {{name}{breakDelayMax}{default}{1.8}{type}{number}{min}{0}{max}{2147483}}
+    {autocoverenabled} {{name}{autoCoverEnabled}{default}{1}{type}{bool}{min}{0}{max}{0}}
+    {coverdelaymode} {{name}{coverDelayMode}{default}{random}{type}{mode}{min}{0}{max}{0}}
+    {coverdelaymin} {{name}{coverDelayMin}{default}{0.8}{type}{number}{min}{0}{max}{2147483}}
+    {coverdelaymax} {{name}{coverDelayMax}{default}{1.8}{type}{number}{min}{0}{max}{2147483}}
+    {autocoveronlyincombat} {{name}{autoCoverOnlyInCombat}{default}{1}{type}{bool}{min}{0}{max}{0}}
+    {autocoverhealthytargets} {{name}{autoCoverHealthyTargets}{default}{1}{type}{bool}{min}{0}{max}{0}}
+    {coverwhenunattackedatfullhp} {{name}{coverWhenUnattackedAtFullHp}{default}{1}{type}{bool}{min}{0}{max}{0}}
+    {coverhppolicyenabled} {{name}{coverHpPolicyEnabled}{default}{1}{type}{bool}{min}{0}{max}{0}}
+    {equalhpminattackerlead} {{name}{equalHpMinAttackerLead}{default}{2}{type}{int}{min}{1}{max}{99999}}
+    {onehpworsetransferwhiletargethasmore} {{name}{oneHpWorseTransferWhileTargetHasMore}{default}{1}{type}{bool}{min}{0}{max}{0}}
+    {takeallfromhpdifference} {{name}{takeAllFromHpDifference}{default}{3}{type}{int}{min}{1}{max}{6}}
+    {prefercurrentattacktargetwhenunloaded} {{name}{preferCurrentAttackTargetWhenUnloaded}{default}{1}{type}{bool}{min}{0}{max}{0}}
+    {currenttargetcoverminpartnerattackers} {{name}{currentTargetCoverMinPartnerAttackers}{default}{3}{type}{int}{min}{1}{max}{99999}}
+    {currenttargetcovermaxmyattackers} {{name}{currentTargetCoverMaxMyAttackers}{default}{0}{type}{int}{min}{0}{max}{99999}}
+    {currenttargetcoverminmyhpexclusive} {{name}{currentTargetCoverMinMyHpExclusive}{default}{2}{type}{int}{min}{-1}{max}{6}}
+    {covercommandresponselock} {{name}{coverCommandResponseLock}{default}{1.5}{type}{number}{min}{0.001}{max}{2147483}}
+    {minenemiesforpreattack} {{name}{minEnemiesForPreAttack}{default}{2}{type}{int}{min}{1}{max}{99999}}
+    {preattackdelaymin} {{name}{preAttackDelayMin}{default}{1}{type}{number}{min}{0}{max}{2147483}}
+    {preattackdelaymax} {{name}{preAttackDelayMax}{default}{2}{type}{number}{min}{0}{max}{2147483}}
+    {automarkenabled} {{name}{autoMarkEnabled}{default}{1}{type}{bool}{min}{0}{max}{0}}
+    {markdelaymin} {{name}{markDelayMin}{default}{0.8}{type}{number}{min}{0}{max}{2147483}}
+    {markdelaymax} {{name}{markDelayMax}{default}{1.5}{type}{number}{min}{0}{max}{2147483}}
+    {autocollectenabled} {{name}{autoCollectEnabled}{default}{1}{type}{bool}{min}{0}{max}{0}}
+    {collectdelaymin} {{name}{collectDelayMin}{default}{0.5}{type}{number}{min}{0}{max}{2147483}}
+    {collectdelaymax} {{name}{collectDelayMax}{default}{2}{type}{number}{min}{0}{max}{2147483}}
+    {releaseguards} {{name}{releaseGuards}{default}{0}{type}{bool}{min}{0}{max}{0}}
+    {collectmoney} {{name}{collectMoney}{default}{1}{type}{bool}{min}{0}{max}{0}}
+    {collectgems} {{name}{collectGems}{default}{1}{type}{bool}{min}{0}{max}{0}}
+}
+#VARIABLE {upo_ranges} {attackdelay;supportdelay;breakdelay;coverdelay;preattackdelay;markdelay;collectdelay}
+#CLASS {upo_config_file} OPEN
+#VARIABLE {upo_overrides} {}
+#CLASS {upo_config_file} CLOSE
+#SCRIPT {upo_config_exists} {test -f upo-config.tin && echo 1 || echo 0}
+#IF {"$upo_config_exists[1]" == "1"} {#CLASS {upo_config_file} READ {upo-config.tin}}
+
+#NOP Walidacja ustawien takze przy ich odczycie z konfiguracji.;
+#ALIAS {upo_validate}
+{
+    #VARIABLE {upo_valid_value} {0};
+    #VARIABLE {upo_value} {%2};
+    #FORMAT {upo_value} {%l} {$upo_value};
+    #IF {!&{upo_spec[%1]}} {#RETURN};
+    #LOCAL {spec} {$upo_spec[%1]};
+    #SWITCH {"$spec[type]"}
+    {
+        #CASE {"bool"}
+        {
+            #IF {"$upo_value" == "{on|true|tak|1}"} {#VARIABLE {upo_value} {1}};
+            #ELSEIF {"$upo_value" == "{off|false|nie|0}"} {#VARIABLE {upo_value} {0}};
+            #ELSE {#RETURN}
+        };
+        #CASE {"mode"} {#IF {"$upo_value" != "{random|instant}"} {#RETURN}};
+        #DEFAULT
+        {
+            #REPLACE {upo_value} {,} {.};
+            #IF {"$upo_value" != "{-?[0-9]{1,9}(?:[.][0-9]{1,6})?}"} {#RETURN};
+            #IF {"$spec[type]" == "int" && "$upo_value" != "{-?[0-9]{1,9}}"} {#RETURN};
+            #IF {$upo_value < $spec[min] || $upo_value > $spec[max]} {#RETURN}
+        }
+    };
+    #VARIABLE {upo_valid_value} {1}
+}
+#ALIAS {upo_load_config}
+{
+    #VARIABLE {upo_cfg} {};
+    #LOCAL {key} {};
+    #FOREACH {*upo_spec[]} {key}
+    {
+        #VARIABLE {upo_cfg[$key]} {$upo_spec[$key][default]};
+        #IF {&{upo_overrides[$key]}}
+        {
+            upo_validate $key $upo_overrides[$key];
+            #IF {$upo_valid_value} {#VARIABLE {upo_cfg[$key]} {$upo_value}};
+            #ELSE {#SHOWME {[UPO] Pominieto niepoprawne ustawienie $key.};#UNVARIABLE {upo_overrides[$key]}}
+        }
+    };
+    #FOREACH {$upo_ranges} {key}
+    {
+        #IF {$upo_cfg[${key}min] > $upo_cfg[${key}max]}
+        {
+            #VARIABLE {upo_cfg[${key}min]} {$upo_spec[${key}min][default]};
+            #VARIABLE {upo_cfg[${key}max]} {$upo_spec[${key}max][default]};
+            #UNVARIABLE {upo_overrides[${key}min]};
+            #UNVARIABLE {upo_overrides[${key}max]};
+            #SHOWME {[UPO] Przywrocono domyslny zakres $key.}
+        }
+    }
+}
+upo_load_config
+
+#FUNCTION {upo_random}
+{
+    #LOCAL {lo} {$upo_cfg[%1min]};
+    #LOCAL {hi} {$upo_cfg[%1max]};
+    #IF {$lo == $hi} {#RETURN {$lo}};
+    #LOCAL {value} {};
+    #MATH {value} {$lo + ($hi - $lo) * (1d1000 - 1) / 999.0};
+    #RETURN {$value}
+}
+#ALIAS {upo_msg}
+{
+    #IF {$upo_cfg[showmessages]} {#SHOWME {<118>[UPO] %0<088>}}
+}
+
+#NOP Wszystkie timery sa nazwane. Zmiana lokacji, off i rozlaczenie anuluja akcje.;
+#ALIAS {upo_cancel_action}
+{
+    #LINE QUIET {#UNDELAY {upo_action_timer}};
+    #VARIABLE {upo_pending} {-};
+    #VARIABLE {upo_pending_target} {0};
+    #IF {"$upo_pre" == "scheduled"} {#VARIABLE {upo_pre} {idle}}
+}
+#ALIAS {upo_unlock}
+{
+    #LINE QUIET {#UNDELAY {upo_lock_timer}};
+    #VARIABLE {upo_lock} {-};
+    #VARIABLE {upo_lock_target} {0}
+}
+#ALIAS {upo_cancel_cover}
+{
+    #LINE QUIET {#UNDELAY {upo_cover_timer}};
+    #VARIABLE {upo_cover_pending} {0}
+}
+#ALIAS {upo_cancel_mark}
+{
+    #LINE QUIET {#UNDELAY {upo_mark_timer}};
+    #VARIABLE {upo_mark_pending} {0}
+}
+#ALIAS {upo_cancel_collect}
+{
+    #LINE QUIET {#UNDELAY {upo_collect_timer}};
+    #LINE QUIET {#UNDELAY {upo_loot_timer}};
+    #VARIABLE {upo_collect_pending} {0};
+    #VARIABLE {upo_count_pending} {0};
+    #VARIABLE {upo_loot_n} {0};
+    #VARIABLE {upo_loot_next} {0};
+    #VARIABLE {upo_collect_manual} {0}
+}
+#ALIAS {upo_reset_combat}
+{
+    upo_cancel_action;
+    upo_unlock;
+    upo_cancel_cover;
+    upo_cancel_mark;
+    upo_cancel_collect;
+    #VARIABLE {upo_pre} {idle};
+    #VARIABLE {upo_tried_marked} {0};
+    #VARIABLE {upo_mark_attempted} {0};
+    #VARIABLE {upo_last_maneuver} {-};
+    #VARIABLE {upo_cover_attempt_seq} {-1};
+    #VARIABLE {upo_had_enemy} {0}
+}
+#ALIAS {upo_location_changed}
+{
+    #LINE QUIET {#UNDELAY {upo_refresh_timer}};
+    #VARIABLE {upo_refresh_pending} {0};
+    #VARIABLE {upo_have_nums} {0};
+    #VARIABLE {upo_have_data} {0};
+    upo_reset_combat
+}
+#ALIAS {upo_session_reset}
+{
+    #VARIABLE {upo_enabled} {0};
+    #VARIABLE {upo_room_key} {?};
+    #VARIABLE {upo_update_seq} {0};
+    #VARIABLE {upo_guard_until} {0};
+    #LINE QUIET {#UNDELAY {upo_guard_timer}};
+    upo_location_changed
+}
+upo_session_reset
+#ALIAS {upo_room_update}
+{
+    #LOCAL {key} {?};
+    #IF {&{room_data[map][name]} && &{room_data[map][x]} && &{room_data[map][y]}}
+    {
+        #LOCAL {z} {0};
+        #IF {&{room_data[map][z]}} {#LOCAL {z} {$room_data[map][z]}};
+        #LOCAL {key} {$room_data[map][name]:$room_data[map][x]:$room_data[map][y]:$z}
+    };
+    #ELSEIF {"$room_data[id]" == "{[1-9][0-9]*}"} {#LOCAL {key} {$room_data[id]}};
+    #IF {"$key" == "?" || "$key" !== "$upo_room_key"}
+    {
+        #VARIABLE {upo_room_key} {$key};
+        upo_location_changed
+    }
+}
+#ALIAS {upo_nums_update}
+{
+    #VARIABLE {upo_have_nums} {1};
+    #MATH {upo_update_seq} {$upo_update_seq + 1};
+    upo_changed
+}
+#ALIAS {upo_data_update}
+{
+    #VARIABLE {upo_have_data} {1};
+    #MATH {upo_update_seq} {$upo_update_seq + 1};
+    upo_changed
+}
+#ALIAS {upo_changed}
+{
+    #IF {!$upo_enabled || $upo_refresh_pending} {#RETURN};
+    #VARIABLE {upo_refresh_pending} {1};
+    #DELAY {upo_refresh_timer} {#VARIABLE {upo_refresh_pending} {0};upo_schedule} {0.05}
+}
+
+#NOP Aktualna lista, nigdy stare ID spoza Objects.Nums. HP w GMCP: 0..6.;
+#FUNCTION {upo_outsider}
+{
+    #IF {"%1" == "{[1-9][0-9]*}" && &{upo_live[%1]} && !&{upo_allies[%1]}} {#RETURN {%1}};
+    #RETURN {0}
+}
+#FUNCTION {upo_hp}
+{
+    #IF {"$ui_objects[%1][hp]" == "{[0-6]}"} {#RETURN {$ui_objects[%1][hp]}};
+    #RETURN {-1}
+}
+#ALIAS {upo_state}
+{
+    #VARIABLE {upo_state_ok} {0};
+    #VARIABLE {upo_live} {};
+    #VARIABLE {upo_allies} {};
+    #VARIABLE {upo_partners} {};
+    #VARIABLE {upo_enemies} {};
+    #VARIABLE {upo_attackers} {};
+    #VARIABLE {upo_incoming} {};
+    #VARIABLE {upo_my_target} {0};
+    #VARIABLE {upo_mark} {0};
+    #VARIABLE {upo_ambiguous} {0};
+    #VARIABLE {upo_leader} {0};
+    #VARIABLE {upo_leader_target} {0};
+    #VARIABLE {upo_is_leader} {0};
+    #VARIABLE {upo_enemy_n} {0};
+    #VARIABLE {upo_combat} {0};
+    #VARIABLE {upo_my_hp} {-1};
+    #VARIABLE {upo_my_attackers} {0};
+    #VARIABLE {upo_collect_allowed} {0};
+    #VARIABLE {upo_fatigue} {-1};
+    #IF {"$ark_bar_values[fatigue]" == "{[0-9]}"} {#VARIABLE {upo_fatigue} {$ark_bar_values[fatigue]}};
+    #IF {!$ark_bar_online || !$upo_have_nums || !$upo_have_data} {#RETURN};
+    #LOCAL {id} {};
+    #VARIABLE {upo_self} {$ui_self};
+    #IF {"$upo_self" != "{[1-9][0-9]*}" || !&{ui_present[$upo_self]} || "$ui_objects[$upo_self][living]" != "{true|1}"}
+    {
+        #VARIABLE {upo_self} {0};
+        #FOREACH {*ui_present[]} {id}
+        {
+            #IF {"$ui_objects[$id][avatar]" == "{true|1}" && "$ui_objects[$id][living]" == "{true|1}"}
+            {
+                #IF {$upo_self} {#VARIABLE {upo_self} {0};#BREAK};
+                #VARIABLE {upo_self} {$id}
+            }
+        };
+        #IF {!$upo_self} {#RETURN}
+    };
+    #LOCAL {victim} {};
+    #LOCAL {obj} {};
+    #VARIABLE {upo_my_hp} {@upo_hp{$upo_self}};
+    #VARIABLE {upo_allies[$upo_self]} {1};
+    #VARIABLE {upo_attackers[$upo_self]} {0};
+    #IF {"$ui_objects[$upo_self][team_leader]" == "{true|1}"}
+    {#VARIABLE {upo_is_leader} {1};#VARIABLE {upo_leader} {$upo_self}};
+    #IF {$upo_is_leader || ("$ui_objects[$upo_self][team]" == "{false|0}" && "$ui_objects[$upo_self][team_leader]" == "{false|0}")}
+    {#VARIABLE {upo_collect_allowed} {1}};
+    #FOREACH {*ui_present[]} {id}
+    {
+        #IF {"$id" != "{[1-9][0-9]*}" || "$ui_objects[$id][living]" != "{true|1}"} {#CONTINUE};
+        #VARIABLE {upo_live[$id]} {1};
+        #IF {$id == $upo_self} {#CONTINUE};
+        #IF {"$ui_objects[$id][team]" == "{true|1}" || "$ui_objects[$id][team_leader]" == "{true|1}"}
+        {
+            #VARIABLE {upo_allies[$id]} {1};
+            #VARIABLE {upo_partners[$id]} {1};
+            #VARIABLE {upo_attackers[$id]} {0};
+            #IF {!$upo_is_leader && "$ui_objects[$id][team_leader]" == "{true|1}"}
+            {
+                #IF {$upo_leader} {#VARIABLE {upo_leader} {0}} {#VARIABLE {upo_leader} {$id}}
+            }
+        }
+    };
+    #VARIABLE {upo_my_target} {@upo_outsider{$ui_objects[$upo_self][attack_num]}};
+    #IF {$upo_leader} {#VARIABLE {upo_leader_target} {@upo_outsider{$ui_objects[$upo_leader][attack_num]}}};
+    #LOCAL {marked} {0};
+    #FOREACH {*upo_live[]} {id}
+    {
+        #IF {&{upo_allies[$id]}} {#CONTINUE};
+        #LOCAL {victim} {$ui_objects[$id][attack_num]};
+        #LOCAL {incoming} {0};
+        #IF {"$victim" == "{[1-9][0-9]*}" && &{upo_allies[$victim]}} {#LOCAL {incoming} {1}};
+        #IF {"$ui_objects[$id][enemy]" == "{true|1}" || $incoming || $id == $upo_my_target}
+        {
+            #VARIABLE {upo_enemies[$id]} {1};
+            #MATH {upo_enemy_n} {$upo_enemy_n + 1};
+            #IF {$incoming}
+            {
+                #MATH {upo_attackers[$victim]} {$upo_attackers[$victim] + 1};
+                #VARIABLE {upo_incoming[$victim][$id]} {1}
+            }
+        };
+        #IF {"$ui_objects[$id][attack_target]" == "{true|1}"}
+        {#MATH {marked} {$marked + 1};#VARIABLE {upo_mark} {$id}}
+    };
+    #IF {$marked > 1} {#VARIABLE {upo_mark} {0};#VARIABLE {upo_ambiguous} {1}};
+    #VARIABLE {upo_my_attackers} {$upo_attackers[$upo_self]};
+    #IF {$upo_enemy_n || $upo_my_target} {#VARIABLE {upo_combat} {1}};
+    #FOREACH {*upo_partners[]} {id}
+    {
+        #IF {@upo_outsider{$ui_objects[$id][attack_num]} > 0} {#VARIABLE {upo_combat} {1}}
+    };
+    #VARIABLE {upo_state_ok} {1}
+}
+
+#FUNCTION {upo_cover_ok}
+{
+    #LOCAL {hp} {%1};
+    #LOCAL {theirs} {%2};
+    #LOCAL {mine} {$upo_my_attackers};
+    #IF {$upo_my_hp < 0 || $hp < 0 || $upo_my_hp < $hp || !$theirs} {#RETURN {0}};
+    #IF {$hp == 6 && !$upo_cfg[autocoverhealthytargets]} {#RETURN {0}};
+    #IF {!$upo_cfg[coverhppolicyenabled]} {#RETURN {1}};
+    #IF {$upo_cfg[coverwhenunattackedatfullhp] && $upo_my_hp == 6 && !$mine} {#RETURN {1}};
+    #LOCAL {diff} {};
+    #MATH {diff} {$upo_my_hp - $hp};
+    #IF {$diff >= $upo_cfg[takeallfromhpdifference]} {#RETURN {1}};
+    #IF {$diff > 0 && $upo_cfg[onehpworsetransferwhiletargethasmore]}
+    {
+        #IF {$theirs > $mine} {#RETURN {1}} {#RETURN {0}}
+    };
+    #IF {$theirs - $mine >= $upo_cfg[equalhpminattackerlead]} {#RETURN {1}};
+    #RETURN {0}
+}
+#NOP Najbardziej ranny, przy remisie wiecej atakujacych, potem stabilne ID.;
+#ALIAS {upo_candidates}
+{
+    #VARIABLE {upo_cover_target} {0};
+    #VARIABLE {upo_assist_target} {0};
+    #LOCAL {coverhp} {7};
+    #LOCAL {covern} {-1};
+    #LOCAL {assistp} {0};
+    #LOCAL {assisthp} {7};
+    #LOCAL {assistn} {-1};
+    #LOCAL {id} {};
+    #LOCAL {hp} {};
+    #LOCAL {n} {};
+    #FOREACH {*upo_partners[]} {id}
+    {
+        #LOCAL {hp} {@upo_hp{$id}};
+        #LOCAL {n} {$upo_attackers[$id]};
+        #IF {@upo_cover_ok{$hp;$n} && ($hp < $coverhp || ($hp == $coverhp && ($n > $covern || ($n == $covern && $id < $upo_cover_target))))}
+        {
+            #VARIABLE {upo_cover_target} {$id};
+            #LOCAL {coverhp} {$hp};
+            #LOCAL {covern} {$n}
+        };
+        #IF {$hp < 0} {#LOCAL {hp} {7}};
+        #IF {$n > 0 && ($hp < $assisthp || ($hp == $assisthp && ($n > $assistn || ($n == $assistn && $id < $assistp))))}
+        {
+            #LOCAL {assistp} {$id};
+            #LOCAL {assisthp} {$hp};
+            #LOCAL {assistn} {$n}
+        }
+    };
+    #IF {$assistp}
+    {
+        #LOCAL {target} {@upo_outsider{$ui_objects[$assistp][attack_num]}};
+        #IF {$target && &{upo_incoming[$assistp][$target]}} {#VARIABLE {upo_assist_target} {$target}};
+        #ELSE
+        {
+            #FOREACH {*upo_incoming[$assistp][]} {id}
+            {#IF {!$upo_assist_target || $id < $upo_assist_target} {#VARIABLE {upo_assist_target} {$id}}}
+        }
+    };
+    #ELSEIF {"$upo_pending" == "assist" && $upo_pending_target && &{upo_incoming[$upo_self][$upo_pending_target]}}
+    {#VARIABLE {upo_assist_target} {$upo_pending_target}}
+}
+
+#NOP W Mudlecie gotowosc manewru to 5 sekund od maneuverAttempted.;
+#FUNCTION {upo_guard_ready}
+{
+    #LOCAL {now} {};
+    #FORMAT {now} {%U} {};
+    #IF {$now >= $upo_guard_until} {#RETURN {1}};
+    #RETURN {0}
+}
+#ALIAS {upo_guard_arm}
+{
+    #LINE QUIET {#UNDELAY {upo_guard_timer}};
+    #IF {!$upo_enabled || @upo_guard_ready{}} {#RETURN};
+    #LOCAL {now} {};
+    #LOCAL {wait} {};
+    #FORMAT {now} {%U} {};
+    #MATH {wait} {($upo_guard_until - $now) / 1000000.0 + 0.01};
+    #IF {$wait < 0.01} {#LOCAL {wait} {0.01}};
+    #DELAY {upo_guard_timer} {upo_schedule} {$wait}
+}
+#ALIAS {upo_guard_used}
+{
+    #LOCAL {now} {};
+    #LOCAL {wait} {5};
+    #IF {$upo_cfg[covercommandresponselock] > $wait} {#LOCAL {wait} {$upo_cfg[covercommandresponselock]}};
+    #FORMAT {now} {%U} {};
+    #MATH {upo_guard_until} {$now + $wait * 1000000};
+    upo_cancel_cover;
+    #IF {"$upo_pending" == "break"} {upo_cancel_action};
+    upo_guard_arm
+}
+#NOP Komunikaty o probie manewru przechwytywane rowniez przy wykonaniu recznym.;
+#ACTION {^{[ >]*}{(?:Zrecznie zaslaniasz .+ przed ciosami .+|Z wprawa stajesz pomiedzy .+ przyjmujac na siebie nadchodzace ciosy|Stajesz u boku .+ przed nadchodzacym niebezpieczenstwem|Zdecydowanym krokiem wysuwasz sie przed .+ po twoim trupie|Na rozkaz .+ zaslaniasz .+ przed ciosami .+|(?:Na rozkaz .+ probujesz|Probujesz) zaslonic .+ jednak nie jestes w stanie tego uczynic|Rzucasz sie na .+ przebijajac sie przez .+ ochrone|Bezskutecznie rzucasz sie na .+ probujac przebic sie przez .+ ochrone)[.]$}} {upo_guard_used;upo_changed} {4}
+#ACTION {^{[ >]*}{(?:.+ z wprawa staje pomiedzy toba .+ przyjmujac na siebie nadchodzace ciosy[.]|.+ (?:unosi|zastawia sie) .+ przesuwa sie za ciebie, kryjac.*|Sprytnie manewrujac .+ kryje sie za twoimi plecami przed atakami.*|(?:Unosisz swoja|Zastawiasz sie swo(?:ja|im)) .+ przesuwasz sie za .+ kryjac sie przed atakami.*|Sprytnie manewrujac kryjesz sie za plecami .+ przed atakami.*|(?:Unosisz swoja .+ i przesuwasz|Zastawiasz sie .+ i przesuwasz|Przesuwasz) sie w strone .+ bezskutecznie probujac.*)$}} {upo_guard_used;upo_changed} {4}
+
+#ALIAS {upo_choose_maneuver}
+{
+    #VARIABLE {upo_maneuver} {-};
+    #VARIABLE {upo_wants_break} {0};
+    #IF {$upo_cfg[autobreakenabled] && !$upo_ambiguous && $upo_mark && $upo_my_target != $upo_mark && $upo_fatigue >= 0 && $upo_fatigue <= $upo_cfg[breakmaxfatigue] && ($upo_my_target || $upo_enemy_n > 1 || $upo_tried_marked == $upo_mark)}
+    {#VARIABLE {upo_wants_break} {1}};
+    #IF {!@upo_guard_ready{}} {#RETURN};
+    #LOCAL {cover} {0};
+    #LOCAL {break} {0};
+    #IF {$upo_cfg[autocoverenabled] && $upo_cover_target && (!$upo_cfg[autocoveronlyincombat] || $upo_combat) && $upo_cover_attempt_seq != $upo_update_seq} {#LOCAL {cover} {1}};
+    #IF {$upo_wants_break && $upo_lock_target != $upo_mark} {#LOCAL {break} {1}};
+    #IF {$cover && (!$break || "$upo_last_maneuver" != "cover")} {#VARIABLE {upo_maneuver} {cover}};
+    #ELSEIF {$break} {#VARIABLE {upo_maneuver} {break}}
+}
+#ALIAS {upo_main}
+{
+    #VARIABLE {upo_main_id} {0};
+    #VARIABLE {upo_main_action} {-};
+    #IF {$upo_ambiguous} {#RETURN};
+    #IF {$upo_mark}
+    {#VARIABLE {upo_main_id} {$upo_mark};#VARIABLE {upo_main_action} {attack}};
+    #ELSEIF {$upo_leader_target}
+    {
+        #VARIABLE {upo_main_id} {$upo_leader_target};
+        #IF {$upo_is_leader} {#VARIABLE {upo_main_action} {own}} {#VARIABLE {upo_main_action} {support}}
+    }
+}
+#ALIAS {upo_wanted}
+{
+    #VARIABLE {upo_wanted_action} {-};
+    #VARIABLE {upo_wanted_target} {0};
+    #IF {$upo_tried_marked != $upo_mark} {#VARIABLE {upo_tried_marked} {0}};
+    #IF {$upo_mark && $upo_my_target == $upo_mark} {#VARIABLE {upo_tried_marked} {$upo_mark}};
+    #IF {$upo_lock_target && ($upo_my_target == $upo_lock_target || ("$upo_lock" == "{attack|break}" && $upo_lock_target != $upo_mark))} {upo_unlock};
+    upo_main;
+    upo_choose_maneuver;
+    #IF {$upo_ambiguous} {#RETURN};
+    #IF {$upo_main_id}
+    {
+        #IF {$upo_my_target == $upo_main_id}
+        {
+            #IF {"$upo_pre" != "done" && !$upo_mark_pending && $upo_enemy_n >= $upo_cfg[minenemiesforpreattack]}
+            {#VARIABLE {upo_wanted_action} {preattack};#VARIABLE {upo_wanted_target} {$upo_main_id}};
+            #RETURN
+        };
+        #IF {$upo_lock_target == $upo_main_id} {#RETURN};
+        #IF {"$upo_main_action" == "attack" && $upo_wants_break}
+        {
+            #IF {"$upo_maneuver" == "break"} {#VARIABLE {upo_wanted_action} {break};#VARIABLE {upo_wanted_target} {$upo_main_id};#RETURN};
+            #IF {$upo_my_target || $upo_tried_marked == $upo_main_id} {#RETURN}
+        };
+        #VARIABLE {upo_wanted_action} {$upo_main_action};
+        #VARIABLE {upo_wanted_target} {$upo_main_id};
+        #RETURN
+    };
+    #IF {$upo_cfg[supportteammatesenabled] && !$upo_my_target && $upo_assist_target && $upo_lock_target != $upo_assist_target}
+    {#VARIABLE {upo_wanted_action} {assist};#VARIABLE {upo_wanted_target} {$upo_assist_target}}
+}
+#ALIAS {upo_set_lock}
+{
+    upo_unlock;
+    #VARIABLE {upo_lock} {%1};
+    #VARIABLE {upo_lock_target} {%2};
+    #DELAY {upo_lock_timer} {upo_unlock;upo_schedule} {$upo_cfg[commandlockseconds]}
+}
+#ALIAS {upo_send_target}
+{
+    #IF {"%2" != "{[1-9][0-9]*}" || !&{upo_live[%2]} || &{upo_allies[%2]}} {#RETURN};
+    upo_set_lock %1 %2;
+    #SWITCH {"%1"}
+    {
+        #CASE {"attack"} {#VARIABLE {upo_tried_marked} {%2};#SEND {zabij cel ataku}};
+        #CASE {"support"} {#SEND {wesprzyj}};
+        #DEFAULT {#SEND {zabij ob_%2}}
+    };
+    upo_msg %1 ob_%2
+}
+#ALIAS {upo_fire}
+{
+    #LOCAL {old} {$upo_pending};
+    #LOCAL {target} {$upo_pending_target};
+    #IF {!$upo_enabled} {upo_cancel_action;#RETURN};
+    upo_state;
+    #IF {!$upo_state_ok} {upo_cancel_action;#RETURN};
+    upo_candidates;
+    upo_wanted;
+    upo_cancel_action;
+    #IF {"$old" !== "$upo_wanted_action" || $target != $upo_wanted_target} {upo_schedule;#RETURN};
+    #SWITCH {"$old"}
+    {
+        #CASE {"break"}
+        {
+            #IF {"$upo_maneuver" != "break" || $target != $upo_mark || !$target} {upo_schedule;#RETURN};
+            upo_set_lock break $target;
+            #VARIABLE {upo_tried_marked} {$target};
+            #VARIABLE {upo_last_maneuver} {break};
+            upo_guard_used;
+            #SEND {przestan kryc sie za zaslona};
+            #SEND {przelam obrone ob_$target};
+            #SEND {zabij ob_$target};
+            upo_msg Przelamanie ob_$target
+        };
+        #CASE {"preattack"}
+        {
+            #VARIABLE {upo_pre} {done};
+            #LOCAL {id} {};
+            #LOCAL {sent} {0};
+            #FOREACH {*upo_enemies[]} {id}
+            {
+                #IF {$id != $upo_my_target} {#SEND {zabij ob_$id};#LOCAL {sent} {1}}
+            };
+            #IF {$sent} {upo_send_target $upo_main_action $upo_main_id};
+            upo_msg PRE-atak
+        };
+        #CASE {"-"} {};
+        #DEFAULT {upo_send_target $old $target}
+    }
+}
+#ALIAS {upo_cover_fire}
+{
+    #VARIABLE {upo_cover_pending} {0};
+    #IF {!$upo_enabled} {#RETURN};
+    upo_state;
+    #IF {!$upo_state_ok} {#RETURN};
+    upo_candidates;
+    upo_wanted;
+    #IF {"$upo_maneuver" != "cover"} {upo_schedule;#RETURN};
+    #LOCAL {id} {$upo_cover_target};
+    #LOCAL {preferred} {0};
+    #IF {$upo_cfg[prefercurrentattacktargetwhenunloaded] && $upo_attackers[$id] >= $upo_cfg[currenttargetcoverminpartnerattackers] && $upo_my_attackers <= $upo_cfg[currenttargetcovermaxmyattackers] && $upo_my_hp > $upo_cfg[currenttargetcoverminmyhpexclusive] && $upo_my_target && &{upo_incoming[$id][$upo_my_target]}}
+    {#LOCAL {preferred} {$upo_my_target}};
+    #VARIABLE {upo_last_maneuver} {cover};
+    #VARIABLE {upo_cover_attempt_seq} {$upo_update_seq};
+    upo_guard_used;
+    #SEND {przestan kryc sie za zaslona};
+    #IF {$preferred} {#SEND {zaslon ob_$id przed ob_$preferred}} {#SEND {zaslon ob_$id}};
+    #IF {$upo_cfg[releaseguards]} {#SEND {przestan zaslaniac}};
+    upo_msg Zaslona ob_$id
+}
+#ALIAS {upo_mark_fire}
+{
+    #LOCAL {target} {$upo_mark_pending};
+    #VARIABLE {upo_mark_pending} {0};
+    #IF {!$upo_enabled || !$upo_cfg[automarkenabled]} {#RETURN};
+    upo_state;
+    #IF {!$upo_state_ok || !$upo_is_leader || $upo_ambiguous || $upo_mark || !$target || $upo_my_target != $target} {upo_schedule;#RETURN};
+    #VARIABLE {upo_mark_attempted} {$target};
+    #SEND {wskaz ob_$target jako cel ataku};
+    upo_msg Wskazanie ob_$target
+}
+#ALIAS {upo_schedule}
+{
+    #IF {!$upo_enabled} {#RETURN};
+    upo_state;
+    #IF {!$upo_state_ok} {upo_cancel_action;upo_cancel_cover;upo_cancel_mark;#RETURN};
+    #IF {$upo_enemy_n} {#VARIABLE {upo_had_enemy} {1}};
+    #IF {$upo_combat || $upo_mark || $upo_ambiguous}
+    {#IF {$upo_collect_pending || $upo_count_pending || $upo_loot_n} {upo_cancel_collect}};
+    #ELSEIF {$upo_had_enemy}
+    {
+        upo_reset_combat;
+        #IF {$upo_cfg[autocollectenabled] && $upo_collect_allowed}
+        {
+            #VARIABLE {upo_collect_pending} {1};
+            #DELAY {upo_collect_timer} {upo_collect_fire} {@upo_random{collectdelay}}
+        };
+        #RETURN
+    };
+    #IF {$upo_cfg[automarkenabled] && $upo_is_leader && !$upo_mark && !$upo_ambiguous && $upo_my_target && $upo_mark_attempted != $upo_my_target}
+    {
+        #IF {$upo_mark_pending != $upo_my_target}
+        {
+            upo_cancel_mark;
+            #VARIABLE {upo_mark_pending} {$upo_my_target};
+            #DELAY {upo_mark_timer} {upo_mark_fire} {@upo_random{markdelay}}
+        }
+    }
+    {
+        upo_cancel_mark;
+        #IF {!$upo_is_leader || $upo_my_target != $upo_mark_attempted} {#VARIABLE {upo_mark_attempted} {0}}
+    };
+    upo_candidates;
+    upo_wanted;
+    #IF {"$upo_wanted_action" == "-"} {upo_cancel_action};
+    #ELSEIF {"$upo_pending" !== "$upo_wanted_action" || $upo_pending_target != $upo_wanted_target}
+    {
+        upo_cancel_action;
+        #VARIABLE {upo_pending} {$upo_wanted_action};
+        #VARIABLE {upo_pending_target} {$upo_wanted_target};
+        #LOCAL {prefix} {attackdelay};
+        #SWITCH {"$upo_pending"}
+        {
+            #CASE {"support"} {#LOCAL {prefix} {supportdelay}};
+            #CASE {"assist"} {#LOCAL {prefix} {supportdelay}};
+            #CASE {"break"} {#LOCAL {prefix} {breakdelay}};
+            #CASE {"preattack"} {#LOCAL {prefix} {preattackdelay};#VARIABLE {upo_pre} {scheduled}}
+        };
+        #DELAY {upo_action_timer} {upo_fire} {@upo_random{$prefix}};
+        upo_msg Zaplanowano $upo_pending ob_$upo_pending_target
+    };
+    #IF {"$upo_maneuver" != "cover"} {upo_cancel_cover};
+    #ELSEIF {!$upo_cover_pending}
+    {
+        #VARIABLE {upo_cover_pending} {1};
+        #LOCAL {delay} {0};
+        #IF {"$upo_cfg[coverdelaymode]" == "random"} {#LOCAL {delay} {@upo_random{coverdelay}}};
+        #DELAY {upo_cover_timer} {upo_cover_fire} {$delay}
+    };
+    #IF {!@upo_guard_ready{}} {upo_guard_arm}
+}
+
+#NOP Zbieranie zastepuje alias Mudleta. Liczby po polsku, limit 99 cial.;
+#VARIABLE {upo_numbers} {{jednej}{1}{jednego}{1}{jeden}{1}{dwoch}{2}{trzech}{3}{czterech}{4}{pieciu}{5}{szesciu}{6}{siedmiu}{7}{osmiu}{8}{dziewieciu}{9}{dziesieciu}{10}{jedenastu}{11}{dwunastu}{12}{trzynastu}{13}{czternastu}{14}{pietnastu}{15}{szesnastu}{16}{siedemnastu}{17}{osiemnastu}{18}{dziewietnastu}{19}}
+#VARIABLE {upo_tens} {{dwudziestu}{20}{trzydziestu}{30}{czterdziestu}{40}{piecdziesieciu}{50}{szescdziesieciu}{60}{siedemdziesieciu}{70}{osiemdziesieciu}{80}{dziewiecdziesieciu}{90}}
+#FUNCTION {upo_body_count}
+{
+    #IF {"%0" == "{[1-9][0-9]?}"} {#RETURN {%0}};
+    #IF {&{upo_numbers[%0]}} {#RETURN {$upo_numbers[%0]}};
+    #LOCAL {words} {%0};
+    #REPLACE {words} { } {;};
+    #LOCAL {first} {};
+    #LOCAL {second} {};
+    #LOCAL {word} {};
+    #FOREACH {$words} {word}
+    {
+        #IF {"$first" == ""} {#LOCAL {first} {$word}};
+        #ELSEIF {"$second" == ""} {#LOCAL {second} {$word}};
+        #ELSE {#RETURN {0}}
+    };
+    #IF {&{upo_tens[$first]} && "$second" == ""} {#RETURN {$upo_tens[$first]}};
+    #IF {&{upo_tens[$first]} && &{upo_numbers[$second]} && $upo_numbers[$second] < 10}
+    {
+        #LOCAL {n} {};
+        #MATH {n} {$upo_tens[$first] + $upo_numbers[$second]};
+        #RETURN {$n}
+    };
+    #RETURN {0}
+}
+#FUNCTION {upo_safe_collect}
+{
+    #IF {!$upo_state_ok || $upo_combat || $upo_mark || $upo_ambiguous || (!$upo_collect_manual && (!$upo_enabled || !$upo_cfg[autocollectenabled] || !$upo_collect_allowed)) || (!$upo_cfg[collectmoney] && !$upo_cfg[collectgems])}
+    {#RETURN {0}};
+    #RETURN {1}
+}
+#ALIAS {upo_collect_fire}
+{
+    #VARIABLE {upo_collect_pending} {0};
+    upo_state;
+    #IF {!@upo_safe_collect{}} {upo_cancel_collect;#RETURN};
+    #VARIABLE {upo_count_pending} {1};
+    #SEND {policz wszystkie ciala};
+    #DELAY {upo_collect_timer} {upo_cancel_collect} {5}
+}
+#ALIAS {upo_loot_fire}
+{
+    upo_state;
+    #IF {!@upo_safe_collect{} || $upo_loot_next < 1 || $upo_loot_next > $upo_loot_n} {upo_cancel_collect;#RETURN};
+    #LOCAL {n} {$upo_loot_next};
+    #IF {$upo_cfg[collectmoney]} {#SEND {wez monety z $n. ciala}};
+    #IF {$upo_cfg[collectgems]} {#SEND {wez kamienie z $n. ciala}};
+    #MATH {upo_loot_next} {$upo_loot_next + 1};
+    #IF {$upo_loot_next <= $upo_loot_n} {#DELAY {upo_loot_timer} {upo_loot_fire} {0.25}};
+    #ELSE {upo_cancel_collect}
+}
+#ACTION {^{[ >]*}Doliczyl{[ea]}s sie {([a-z]+(?: [a-z]+)?|[0-9]+)} sztuk{[i]?}.$}
+{
+    #IF {!$upo_count_pending} {#RETURN};
+    #LINE QUIET {#UNDELAY {upo_collect_timer}};
+    #VARIABLE {upo_count_pending} {0};
+    #VARIABLE {upo_loot_n} {@upo_body_count{%3}};
+    #IF {$upo_loot_n < 1 || $upo_loot_n > 99} {upo_cancel_collect;#RETURN};
+    #VARIABLE {upo_loot_next} {1};
+    upo_loot_fire
+} {3}
+#ALIAS {/zbierz}
+{
+    upo_cancel_collect;
+    #VARIABLE {upo_collect_manual} {1};
+    upo_collect_fire
+}
+
+#NOP Ustawienia: nazwy jak w Mudlecie, bez zapisywania stanu on/off.;
+#ALIAS {upo_save_config}
+{
+    #CLASS {upo_config_file} OPEN;
+    #VARIABLE {upo_overrides} {$upo_overrides};
+    #CLASS {upo_config_file} CLOSE;
+    #CLASS {upo_config_file} WRITE {upo-config.tin}
+}
+#ALIAS {upo_config_changed}
+{
+    upo_cancel_action;
+    upo_cancel_cover;
+    upo_cancel_mark;
+    #IF {!$upo_cfg[autocollectenabled]} {upo_cancel_collect};
+    #IF {$upo_enabled} {upo_schedule}
+}
+#ALIAS {upo_config_show}
+{
+    #LOCAL {key} {};
+    #LOCAL {value} {};
+    #LOCAL {mark} {};
+    #FOREACH {*upo_spec[]} {key}
+    {
+        #LOCAL {value} {$upo_cfg[$key]};
+        #LOCAL {mark} { };
+        #IF {&{upo_overrides[$key]}} {#LOCAL {mark} {*}};
+        #IF {"$upo_spec[$key][type]" == "bool"}
+        {#IF {$value} {#LOCAL {value} {on}} {#LOCAL {value} {off}}};
+        #SHOWME {[UPO] $mark $upo_spec[$key][name] = $value}
+    };
+    #SHOWME {[UPO] /upo config nazwa wartosc | /upo config breakDelay MIN MAX | /upo config reset nazwa|all}
+}
+#ALIAS {upo_config_command}
+{
+    #LOCAL {key} {};
+    #LOCAL {first} {%2};
+    #LOCAL {second} {%3};
+    #FORMAT {key} {%l} {%1};
+    #IF {"$key" == ""} {upo_config_show;#RETURN};
+    #IF {"$key" == "fatigue" || "$key" == "maxbreakfatigue"} {#LOCAL {key} {breakmaxfatigue}};
+    #IF {"$key" == "break"} {#LOCAL {key} {autobreakenabled}};
+    #IF {"$key" == "cover"} {#LOCAL {key} {autocoverenabled}};
+    #IF {"$key" == "enabled"}
+    {
+        #IF {"$first" == "on"} {upo_on};
+        #ELSEIF {"$first" == "off"} {upo_off};
+        #ELSE {#SHOWME {[UPO] enabled = $upo_enabled (tylko sesja, domyslnie off)}};
+        #RETURN
+    };
+    #LOCAL {isrange} {0};
+    #LOCAL {range} {};
+    #IF {"$key" == "reset"}
+    {
+        #FORMAT {key} {%l} {%2};
+        #IF {"$key" == "all"}
+        {
+            #VARIABLE {upo_overrides} {};
+            upo_load_config;
+            upo_save_config;
+            upo_config_changed;
+            #SHOWME {[UPO] Przywrocono ustawienia domyslne.};
+            #RETURN
+        };
+        #FOREACH {$upo_ranges} {range}
+        {#IF {"$key" == "$range"} {#LOCAL {isrange} {1}}};
+        #IF {$isrange}
+        {#UNVARIABLE {upo_overrides[${key}min]};#UNVARIABLE {upo_overrides[${key}max]}};
+        #ELSEIF {&{upo_spec[$key]}} {#UNVARIABLE {upo_overrides[$key]}};
+        #ELSE {#SHOWME {[UPO] Nieznane ustawienie $key.};#RETURN};
+        upo_load_config;
+        upo_save_config;
+        upo_config_changed;
+        #SHOWME {[UPO] Przywrocono $key.};
+        #RETURN
+    };
+    #FOREACH {$upo_ranges} {range}
+    {#IF {"$key" == "$range"} {#LOCAL {isrange} {1}}};
+    #IF {$isrange}
+    {
+        #IF {"$first" == ""} {#SHOWME {[UPO] $key = $upo_cfg[${key}min] .. $upo_cfg[${key}max]};#RETURN};
+        #IF {"$second" == ""} {#SHOWME {[UPO] Podaj minimum i maksimum.};#RETURN};
+        upo_validate ${key}min $first;
+        #IF {!$upo_valid_value} {#SHOWME {[UPO] Nieprawidlowe minimum.};#RETURN};
+        #LOCAL {lo} {$upo_value};
+        upo_validate ${key}max $second;
+        #IF {!$upo_valid_value || $lo > $upo_value} {#SHOWME {[UPO] Nieprawidlowy zakres.};#RETURN};
+        #VARIABLE {upo_overrides[${key}min]} {$lo};
+        #VARIABLE {upo_overrides[${key}max]} {$upo_value}
+    }
+    {
+        #IF {!&{upo_spec[$key]}} {#SHOWME {[UPO] Nieznane ustawienie $key.};#RETURN};
+        #IF {"$first" == ""} {#SHOWME {[UPO] $upo_spec[$key][name] = $upo_cfg[$key]};#RETURN};
+        #IF {"$second" != ""} {#SHOWME {[UPO] Podaj jedna wartosc.};#RETURN};
+        upo_validate $key $first;
+        #IF {!$upo_valid_value} {#SHOWME {[UPO] Nieprawidlowa wartosc dla $key.};#RETURN};
+        #FOREACH {$upo_ranges} {range}
+        {
+            #IF {("$key" == "${range}min" && $upo_value > $upo_cfg[${range}max]) || ("$key" == "${range}max" && $upo_value < $upo_cfg[${range}min])}
+            {#SHOWME {[UPO] Minimum nie moze przekraczac maksimum.};#RETURN}
+        };
+        #VARIABLE {upo_overrides[$key]} {$upo_value}
+    };
+    upo_load_config;
+    upo_save_config;
+    upo_config_changed;
+    #SHOWME {[UPO] Zapisano $key.}
+}
+#ALIAS {upo_on}
+{
+    #IF {$upo_enabled} {#SHOWME {[UPO] Juz wlaczone.};#RETURN};
+    #VARIABLE {upo_enabled} {1};
+    #SHOWME {<118>[UPO] Automatyka wlaczona.<088>};
+    upo_schedule;
+    upo_guard_arm
+}
+#ALIAS {upo_off}
+{
+    #VARIABLE {upo_enabled} {0};
+    #LINE QUIET {#UNDELAY {upo_refresh_timer}};
+    #LINE QUIET {#UNDELAY {upo_guard_timer}};
+    #VARIABLE {upo_refresh_pending} {0};
+    upo_reset_combat;
+    #SHOWME {[UPO] Automatyka wylaczona.}
+}
+#ALIAS {upo_status}
+{
+    upo_state;
+    #LOCAL {enabled} {off};
+    #LOCAL {guard} {oczekuje};
+    #LOCAL {fatigue} {?};
+    #IF {$upo_enabled} {#LOCAL {enabled} {on}};
+    #IF {@upo_guard_ready{}} {#LOCAL {guard} {gotowy}};
+    #IF {$upo_fatigue >= 0} {#LOCAL {fatigue} {$upo_fatigue}};
+    #SHOWME {[UPO $upo_version] $enabled | zmeczenie $fatigue/9 | prog $upo_cfg[breakmaxfatigue] | manewr $guard};
+    #IF {!$upo_state_ok} {#SHOWME {[UPO] Oczekiwanie na aktualne Objects.Nums i Objects.Data.};#RETURN};
+    upo_candidates;
+    #SHOWME {[UPO] Cel $upo_my_target | wskazany $upo_mark | cel prowadzacego $upo_leader_target | wrogowie $upo_enemy_n | moi napastnicy $upo_my_attackers};
+    #SHOWME {[UPO] Zaslona ob_$upo_cover_target | oczekuje $upo_pending ob_$upo_pending_target | PRE $upo_pre | zbieranie $upo_collect_pending/$upo_count_pending}
+}
+#ALIAS {/upo}
+{
+    #LOCAL {op} {};
+    #FORMAT {op} {%l} {%1};
+    #SWITCH {"$op"}
+    {
+        #CASE {""} {#IF {$upo_enabled} {upo_off} {upo_on}};
+        #CASE {"on"} {upo_on};
+        #CASE {"off"} {upo_off};
+        #CASE {"status"} {upo_status};
+        #CASE {"version"} {#SHOWME {[UPO] UPO Team Auto $upo_version}};
+        #CASE {"config"} {upo_config_command {%2} {%3} {%4}};
+        #DEFAULT {#SHOWME {[UPO] /upo | /upo on|off|status|version | /upo config}}
+    }
+}

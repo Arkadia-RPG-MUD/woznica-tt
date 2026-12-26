@@ -9,6 +9,46 @@ gdy usługi są wyłączone (`/wo off`), a rozłączenie anuluje oczekiwanie.
 w bieżącej sesji. Aby domyślnie wyłączyć timer, dodaj w prywatnym
 `run.tin`, przed wczytaniem skryptu, `#VARIABLE {ark_keepalive_enabled} {0}`.
 
+## UPO — automatyka walki drużynowej
+
+Natywny port UPO Team Auto z Mudleta, korzystający z istniejącego GMCP
+(Objects.Nums, Objects.Data, Char.State). Nie wymaga Mudleta ani dodatkowego
+procesu. **Domyślnie wyłączony** po uruchomieniu i każdym ponownym połączeniu,
+niezależnie od ustawienia usług `/wo`.
+
+| Komenda lokalna | Działanie |
+| --- | --- |
+| `/upo` | Przełączenie on/off |
+| `/upo on` / `/upo off` | Włączenie / wyłączenie automatyki |
+| `/upo status` | Stan, zmęczenie, cele i oczekujące akcje |
+| `/upo version` | Wersja modułu |
+| `/upo config` | Lista ustawień i własnych nadpisań |
+| `/upo config breakMaxFatigue 4` | Próg zmęczenia do przełamania (włącznie) |
+| `/upo config breakDelay 0.8 1.8` | Losowy czas przełamania w sekundach |
+| `/upo config autoCoverEnabled off` | Wyłączenie zasłon |
+| `/upo config autoBreakEnabled off` | Wyłączenie przełamań |
+| `/upo config showMessages on` | Komunikaty o decyzjach UPO |
+| `/upo config reset all` | Przywrócenie ustawień domyślnych |
+| `/zbierz` | Ręczne zebranie monet i kamieni, także z wyłączonym UPO |
+
+Wskazany cel ma pierwszeństwo, następnie cel prowadzącego i napastnik
+drużynowego. Zasłanianie wybiera najbardziej zagrożonego sojusznika według
+HP i liczby przeciwników. Zasłona i przełamanie współdzielą lokalny
+5-sekundowy czas odnowienia, odliczany od próby manewru. Przy
+zmęczeniu >= 5 (domyślny próg 4) lub nieznanym odczycie przełamanie
+jest wyłączone, ale zwykły atak pozostaje dostępny. PRE-atak działa raz
+na walkę, automatyczne wskazanie celu tylko dla prowadzącego. Zbieranie
+po walce wyłącznie solo i u prowadzącego. Nie korzysta z konfiguracji
+worków Mudleta: monety i kamienie są pobierane do ekwipunku.
+
+Czasy i progi można dostosować bez edycji kodu. Ustawienia są zapisywane
+w prywatnym pliku `upo-config.tin` (nie stan włączenia). Można resetować
+także pojedyncze ustawienia lub pary czasów, np. `/upo config reset breakDelay`.
+Moduł wykorzystuje rzeczywiste ID obiektów (`ob_ID`), bez numeracji
+względnej Mudleta. Oczekujące akcje są sprawdzane ponownie przed wysłaniem;
+zmiana lokacji, rozłączenie i wyłączenie UPO anulują timery. Przy braku
+aktualnych danych GMCP automat nic nie wysyła.
+
 ## Usługi woźnicy (dev 0.5.0)
 
 Moduł działa po włączeniu `/wo on`, po każdym zalogowaniu trzeba go włączyć

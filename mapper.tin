@@ -55,6 +55,7 @@
             #SHOWME {[Mapa] Nie znaleziono ID $ark_new.};
             #RETURN
         };
+        upo_location_changed;
         #VARIABLE {room_id} {$ark_new};
         #MAP GET ROOMID room_internal
     };
