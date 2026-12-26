@@ -141,7 +141,7 @@ wo_reset
 }
 
 #NOP Kolejka dialogow. Rozpoznana komenda i argument sa danymi o ograniczonym alfabecie.;
-#ACTION {^{[ >]*}{[A-Za-zĄąĆćĘęŁłŃńÓóŚśŹźŻż -]+} {mowi|szepcze} do ciebie: %4$}
+#ACTION {^{[ >]*}{[A-Za-zĄąĆćĘęŁłŃńÓóŚśŹźŻż -]+} {mowi|nuci|szepcze} do ciebie: %4$}
 {
     #IF {!$wo_enabled} {#RETURN};
     #FORMAT {wo_speaker} {%l} {%2};
@@ -151,12 +151,12 @@ wo_reset
 } {3}
 
 #NOP Publiczne komendy ruchu (mowa i znaki) tylko od oplaconego klienta.
-#ACTION {^{[ >]*}{[A-Za-zĄąĆćĘęŁłŃńÓóŚśŹźŻż -]+} mowi: {<?}{(?i:jedz|stop|stoj|czas|zakoncz)}{>?[.!?]? *}$}
+#ACTION {^{[ >]*}{[A-Za-zĄąĆćĘęŁłŃńÓóŚśŹźŻż -]+} {mowi|nuci}: {<?}{(?i:jedz|stop|stoj|czas|zakoncz)}{>?[.!?]? *}$}
 {
     #IF {!$wo_enabled || !$wo_paid} {#RETURN};
     #FORMAT {wo_person} {%l} {%2};
     #LOCAL {command} {};
-    #FORMAT {command} {%l} {%4};
+    #FORMAT {command} {%l} {%5};
     wo_public_control
 } {3}
 #ALIAS {wo_public_control}
@@ -173,15 +173,15 @@ wo_reset
 }
 
 #NOP Publiczny cel tylko od aktualnego klienta wynajmujacego na czas.;
-#ACTION {^{[ >]*}{[A-Za-zĄąĆćĘęŁłŃńÓóŚśŹźŻż -]+} mowi: {<?}{(?i:jedz)} {(?i:[a-z0-9_-]+)}{>?[.!?]? *}$}
+#ACTION {^{[ >]*}{[A-Za-zĄąĆćĘęŁłŃńÓóŚśŹźŻż -]+} {mowi|nuci}: {<?}{(?i:jedz)} {(?i:[a-z0-9_-]+)}{>?[.!?]? *}$}
 {
     #IF {!$wo_enabled || !$wo_paid || "$wo_mode" != "czas"} {#RETURN};
     #FORMAT {wo_speaker} {%l} {%2};
     #VARIABLE {wo_person} {$wo_speaker};
     wo_is_customer;
     #IF {!$wo_is_client} {#RETURN};
-    #VARIABLE {wo_channel} {mowi};
-    #VARIABLE {wo_speech} {jedz %5};
+    #VARIABLE {wo_channel} {%3};
+    #VARIABLE {wo_speech} {jedz %6};
     wo_parse_request
 } {3}
 

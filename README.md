@@ -44,10 +44,10 @@ powoduje automatycznego zwrotu monet. Operator może sprawdzić pozostały
 czas lokalnie przez `/wo czas` lub `/wo status`.
 
 Woźnica reaguje na wiadomości skierowane bezpośrednio do niego
-(`mowi do ciebie`, `szepcze do ciebie`). Numer lokacji można podać
+(`mowi do ciebie`, `nuci do ciebie`, `szepcze do ciebie`). Numer lokacji można podać
 wyłącznie szeptem. Pozostałe polecenia można również wypowiedzieć do
 woźnicy. Komendy `jedz`, `stop` i `stoj` wypowiedziane publicznie
-(`mowi:`) działają tylko od aktualnego opłaconego klienta potwierdzonego
+(`mowi:` lub `nuci:`) działają tylko od aktualnego opłaconego klienta potwierdzonego
 przez GMCP. Komendy w odpowiedziach wyróżnione są jako `<zamow CEL>`
 itp. Klient może je wpisać również bez nawiasów.
 Postacie niemówiące mogą korzystać z wszystkich poleceń powyżej, np.
@@ -258,11 +258,12 @@ panele są dostępne jako zakładki nad tekstem gry.
   ostatnich 100 wierszy. Do historii trafiają także wiadomości kreślone
   lub migane (np. „namysla sie nad czyms i kresli TRAKTACH.”), niezależnie
   od kategorii GMCP. Rozpoznawane są komunikaty z treścią pisaną wielkimi
-  literami, a nie zwykłe gesty. Kółko przewija historię, nagłówek wraca do najnowszych.
+  literami, a nie zwykłe gesty. Rozpoznawane jest również `nuci: TEKST`
+  (bez wymagania wielkich liter). Kółko przewija historię, nagłówek wraca do najnowszych.
   Tekst gry z GMCP nadal przechodzi przez istniejące triggery oraz główne
   okno gry. Wymaga programu `base64` z systemu Linux. Gdy go brakuje, zwykłe
   komunikaty gry pozostają w głównym oknie; wyjątkiem są rozpoznane
-  wiadomości kreślone lub migane, także zapisywane z bezpośredniego tekstu gry.
+  wiadomości kreślone, migane lub nucone, także zapisywane z bezpośredniego tekstu gry.
 
 | Komenda | Działanie |
 | --- | --- |

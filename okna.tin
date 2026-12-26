@@ -329,15 +329,15 @@ ui_reset
     ui_chat
 }
 
-#NOP Znaki pisane/migane maja tresc wielkimi literami. Nie lap zwyklych gestow.;
-#VARIABLE {ui_sign_pattern} {^{[ >]*[A-ZĄĆĘŁŃÓŚŹŻ][A-Za-zĄąĆćĘęŁłŃńÓóŚśŹźŻż -]* (?:namysla sie nad czyms i kresli|kresli|wymachuje):? <?[A-ZĄĆĘŁŃÓŚŹŻ][^a-ząćęłńóśźż]*}$}
+#NOP Dodatkowe rozmowy: znaki wielkimi literami oraz nucenie z dwukropkiem.;
+#VARIABLE {ui_extra_chat_pattern} {^{[ >]*[A-ZĄĆĘŁŃÓŚŹŻ][A-Za-zĄąĆćĘęŁłŃńÓóŚśŹźŻż -]* (?:(?:namysla sie nad czyms i kresli|kresli|wymachuje):? <?[A-ZĄĆĘŁŃÓŚŹŻ][^a-ząćęłńóśźż]*|nuci(?: do ciebie)?: .+)}$}
 
 #NOP Dla zwyklego tekstu telnetowego (nie #SHOWME z GMCP) zachowaj oryginalne kolory.;
 #EVENT {RECEIVED LINE}
 {
-    #LOCAL {sign_plain} {%1};
+    #LOCAL {chat_plain} {%1};
     #LOCAL {msg} {%0};
-    #REGEX {$sign_plain} {$ui_sign_pattern}
+    #REGEX {$chat_plain} {$ui_extra_chat_pattern}
     {
         ui_history_add;
         #IF {!$ui_chat_end} {ui_chat}
@@ -363,9 +363,9 @@ ui_reset
         #IF {$talk} {ui_history_add;#LOCAL {added} {1}};
         #ELSEIF {"$kind" != "prompt"}
         {
-            #LOCAL {sign_plain} {$msg};
-            #REPLACE {sign_plain} {{\x1b\[[0-?]*[ -/]*[@-~]}} {};
-            #REGEX {$sign_plain} {$ui_sign_pattern} {ui_history_add;#LOCAL {added} {1}}
+            #LOCAL {chat_plain} {$msg};
+            #REPLACE {chat_plain} {{\x1b\[[0-?]*[ -/]*[@-~]}} {};
+            #REGEX {$chat_plain} {$ui_extra_chat_pattern} {ui_history_add;#LOCAL {added} {1}}
         };
         #IF {"$kind" == "prompt"} {#SHOWME {$msg\}} {#SHOWME {$msg}}
     };
